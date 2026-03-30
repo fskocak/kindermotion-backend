@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model admin_logs {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admin_id   String?  @db.Uuid
+  action     String
+  entity     String?
+  entity_id  String?  @db.Uuid
+  details    String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  admins     admins?  @relation(fields: [admin_id], references: [id], onUpdate: NoAction)
+
+  @@index([admin_id], map: "idx_admin_logs_admin_id")
+  @@index([created_at(sort: Desc)], map: "idx_admin_logs_created_at")
+}
+
+model admins {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String       @unique
+  password_hash String
+  full_name     String
+  created_at    DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime     @default(now()) @db.Timestamptz(6)
+  admin_logs    admin_logs[]
+}
+
+model classes {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  teacher_id String     @db.Uuid
+  created_at DateTime   @default(now()) @db.Timestamptz(6)
+  teachers   teachers   @relation(fields: [teacher_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students   students[]
+
+  @@index([teacher_id], map: "idx_classes_teacher_id")
+}
+
+model students {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  class_id      String   @db.Uuid
+  full_name     String
+  allergies     String?
+  conditions    String?
+  medications   String?
+  medical_notes String?
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  classes       classes  @relation(fields: [class_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([class_id], map: "idx_students_class_id")
+}
+
+model teacher_logs {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teacher_id String?   @db.Uuid
+  action     String
+  entity     String?
+  entity_id  String?   @db.Uuid
+  details    String?
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  teachers   teachers? @relation(fields: [teacher_id], references: [id], onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_teacher_logs_created_at")
+  @@index([teacher_id], map: "idx_teacher_logs_teacher_id")
+}
+
+model teachers {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String         @unique
+  password_hash String
+  full_name     String
+  created_at    DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime       @default(now()) @db.Timestamptz(6)
+  classes       classes[]
+  teacher_logs  teacher_logs[]
+}
