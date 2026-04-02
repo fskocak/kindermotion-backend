@@ -42,18 +42,61 @@ model classes {
 }
 
 model students {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  class_id      String   @db.Uuid
-  full_name     String
-  allergies     String?
-  conditions    String?
-  medications   String?
-  medical_notes String?
-  created_at    DateTime @default(now()) @db.Timestamptz(6)
-  updated_at    DateTime @default(now()) @db.Timestamptz(6)
-  classes       classes  @relation(fields: [class_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  class_id           String               @db.Uuid
+  student_id         Int?                 @unique
+  name               String?
+  surname            String?
+  full_name          String
+  date_of_birth      DateTime?            @db.Date
+  allergies          String?
+  conditions         String?
+  medications        String?
+  medical_notes      String?
+  gender             String?
+  health_info        String?
+  guardian_name      String?
+  guardian_contact_phone String?
+  is_active          Boolean              @default(true)
+  age                Int?
+  level              String?              @default("Explorer")
+  image_url          String?
+  dexterity_score    Int                  @default(0)
+  balance_score      Int                  @default(0)
+  coordination_score Int                  @default(0)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  classes            classes              @relation(fields: [class_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_activities student_activities[]
+  student_milestones student_milestones[]
 
   @@index([class_id], map: "idx_students_class_id")
+}
+
+model student_activities {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id String   @db.Uuid
+  date       DateTime @db.Date
+  score      Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  students   students @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([student_id], map: "idx_student_activities_student_id")
+  @@index([date(sort: Desc)], map: "idx_student_activities_date")
+}
+
+model student_milestones {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id  String   @db.Uuid
+  title       String
+  description String
+  icon_name   String
+  variant     String   @default("primary")
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  students    students @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([student_id], map: "idx_student_milestones_student_id")
+  @@index([created_at(sort: Desc)], map: "idx_student_milestones_created_at")
 }
 
 model teacher_logs {

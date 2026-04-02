@@ -8,6 +8,9 @@ import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { TeacherModule } from './teacher/teacher.module';
+import { ClassesModule } from './classes/classes.module';
+import { StudentsModule } from './students/students.module';
+import { TeachersModule } from './teachers/teachers.module';
 
 @Module({
   imports: [
@@ -56,6 +59,9 @@ import { TeacherModule } from './teacher/teacher.module';
     AuthModule,
     AdminModule,
     TeacherModule,
+    ClassesModule,
+    StudentsModule,
+    TeachersModule,
   ],
   providers: [
     {
