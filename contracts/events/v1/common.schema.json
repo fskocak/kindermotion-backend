@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kindermotion/contracts/events/v1/common.schema.json",
+  "title": "KinderMotion Common Event Definitions v1",
+  "description": "Reusable definitions for KinderMotion event contracts.",
+  "$comment": "Forbidden identity, biometric, audio, and subjective behavior fields are primarily controlled by strict event payload schemas with additionalProperties=false. This file keeps shared primitives small and reusable.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID string."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "RFC3339 UTC timestamp. Must end with 'Z'."
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "keyString": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9._:/=-]+$"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH"]
+    },
+    "cameraHealthStatus": {
+      "type": "string",
+      "enum": ["ONLINE", "DEGRADED", "OFFLINE", "STARTING"]
+    },
+    "source": {
+      "type": "string",
+      "enum": ["training-service.stub", "training-service.inference"]
+    },
+    "metricType": {
+      "type": "string",
+      "enum": ["proximity_duration", "proximity_frequency"]
+    },
+    "subjectType": {
+      "type": "string",
+      "enum": ["CLASSROOM", "ANONYMOUS_TRACK"]
+    },
+    "storageProvider": {
+      "type": "string",
+      "enum": ["S3", "LOCAL_DEV"]
+    },
+    "neutralMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "activeTimeRatio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "motionEventCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "proximityEventCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "activeTimeRatio",
+        "motionEventCount",
+        "proximityEventCount"
+      ]
+    },
+    "scalarDiagnosticValue": {
+      "type": ["string", "number", "integer", "boolean", "null"]
+    },
+    "machineDetailsObject": {
+      "type": "object",
+      "description": "Machine-readable diagnostic details only. Not for pedagogical or identity-bearing free text.",
+      "additionalProperties": {
+        "$ref": "#/$defs/scalarDiagnosticValue"
+      }
+    },
+    "strictObjectNote": {
+      "description": "Event payloads should default to additionalProperties=false so only explicitly allowed fields pass validation. This is the primary schema-level guardrail against identity, biometric, audio, and subjective behavior fields."
+    }
+  }
+}

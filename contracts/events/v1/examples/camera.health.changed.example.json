@@ -1,0 +1,20 @@
+{
+  "eventId": "1f3d79bb-8ee7-4c7b-93ea-783aa3f2d201",
+  "eventType": "camera.health.changed",
+  "eventVersion": "v1",
+  "occurredAt": "2026-04-03T10:15:30Z",
+  "source": "training-service.stub",
+  "classroomId": "7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21",
+  "cameraId": "9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11",
+  "correlationId": "1f3d79bb-8ee7-4c7b-93ea-783aa3f2d201",
+  "payload": {
+    "status": "ONLINE",
+    "reason": "stream_connected",
+    "latencyMs": 120,
+    "lastFrameAt": "2026-04-03T10:15:28Z",
+    "details": {
+      "pipeline": "stub",
+      "frameDrops": 0
+    }
+  }
+}

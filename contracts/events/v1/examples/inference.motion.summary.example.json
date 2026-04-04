@@ -1,0 +1,29 @@
+{
+  "eventId": "19ca6a44-0d83-4351-b450-95eea69044a6",
+  "eventType": "inference.motion.summary",
+  "eventVersion": "v1",
+  "occurredAt": "2026-04-03T10:20:00Z",
+  "source": "training-service.stub",
+  "classroomId": "7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21",
+  "cameraId": "9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11",
+  "correlationId": "07d9a593-79fd-4678-b2c8-cf70f22b0d9a",
+  "payload": {
+    "summaryKey": "sum_20260403T101500Z_20260403T102000Z_classroom",
+    "windowStartedAt": "2026-04-03T10:15:00Z",
+    "windowEndedAt": "2026-04-03T10:20:00Z",
+    "subjectType": "CLASSROOM",
+    "metrics": {
+      "activeTimeRatio": 0.64,
+      "motionEventCount": 18,
+      "proximityEventCount": 2
+    },
+    "zoneMetrics": {
+      "reading-corner": {
+        "activeTimeRatio": 0.31,
+        "motionEventCount": 6,
+        "proximityEventCount": 1
+      }
+    },
+    "confidence": 0.93
+  }
+}

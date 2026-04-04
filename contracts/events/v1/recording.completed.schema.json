@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kindermotion/contracts/events/v1/recording.completed.schema.json",
+  "title": "recording.completed v1",
+  "description": "Recording completion event carrying storage location metadata.",
+  "$comment": "Cross-field time ordering such as endedAt >= startedAt should also be enforced by backend runtime validation.",
+  "allOf": [
+    {
+      "$ref": "./event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "recording.completed"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "recordingKey": {
+              "$ref": "./common.schema.json#/$defs/keyString"
+            },
+            "startedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            "endedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            "storageProvider": {
+              "$ref": "./common.schema.json#/$defs/storageProvider"
+            },
+            "objectKey": {
+              "$ref": "./common.schema.json#/$defs/nonEmptyString"
+            },
+            "bucket": {
+              "$ref": "./common.schema.json#/$defs/nonEmptyString"
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[A-Fa-f0-9]{64}$"
+            },
+            "contentType": {
+              "type": "string",
+              "minLength": 1
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "recordingKey",
+            "startedAt",
+            "endedAt",
+            "storageProvider",
+            "objectKey"
+          ]
+        }
+      }
+    }
+  ]
+}
