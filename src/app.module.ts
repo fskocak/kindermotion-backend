@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { TeacherModule } from './teacher/teacher.module';
 import { ClassesModule } from './classes/classes.module';
+import { InferenceIngestModule } from './modules/inference-ingest/inference-ingest.module';
 import { StudentsModule } from './students/students.module';
 import { TeachersModule } from './teachers/teachers.module';
 
@@ -35,6 +36,15 @@ import { TeachersModule } from './teachers/teachers.module';
         ACCESS_TOKEN_SECRET: Joi.string().min(32).required(),
         ACCESS_TOKEN_TTL: Joi.string().default('15m'),
         BCRYPT_SALT_ROUNDS: Joi.number().integer().min(10).max(14).default(12),
+        AWS_REGION: Joi.string().optional(),
+        AWS_ACCESS_KEY_ID: Joi.string().optional(),
+        AWS_SECRET_ACCESS_KEY: Joi.string().optional(),
+        AWS_SESSION_TOKEN: Joi.string().optional(),
+        AWS_S3_PRESIGN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(300),
       }),
     }),
     ThrottlerModule.forRootAsync({
@@ -60,6 +70,7 @@ import { TeachersModule } from './teachers/teachers.module';
     AdminModule,
     TeacherModule,
     ClassesModule,
+    InferenceIngestModule,
     StudentsModule,
     TeachersModule,
   ],

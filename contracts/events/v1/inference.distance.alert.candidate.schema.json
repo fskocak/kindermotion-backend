@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kindermotion/contracts/events/v1/inference.distance.alert.candidate.schema.json",
+  "title": "inference.distance.alert.candidate v1",
+  "description": "Candidate distance/proximity alert emitted by training-service. Authoritative alert creation remains in backend.",
+  "$comment": "Cross-field time ordering such as endedAt >= startedAt should also be enforced by backend runtime validation.",
+  "allOf": [
+    {
+      "$ref": "./event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "inference.distance.alert.candidate"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "candidateKey": {
+              "$ref": "./common.schema.json#/$defs/keyString"
+            },
+            "startedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            "endedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            "metricType": {
+              "$ref": "./common.schema.json#/$defs/metricType"
+            },
+            "severity": {
+              "$ref": "./common.schema.json#/$defs/severity"
+            },
+            "distanceScore": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "anonymousTrackRefs": {
+              "type": "array",
+              "items": {
+                "$ref": "./common.schema.json#/$defs/nonEmptyString"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "zoneId": {
+              "$ref": "./common.schema.json#/$defs/nonEmptyString"
+            },
+            "snapshotHint": {
+              "$ref": "./common.schema.json#/$defs/nonEmptyString"
+            }
+          },
+          "required": [
+            "candidateKey",
+            "startedAt",
+            "endedAt",
+            "metricType",
+            "severity"
+          ]
+        }
+      }
+    }
+  ]
+}

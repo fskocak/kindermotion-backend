@@ -1,0 +1,21 @@
+{
+  "eventId": "7a60a63e-9ca9-41c4-b5f8-86d5448863ad",
+  "eventType": "snapshot.ready",
+  "eventVersion": "v1",
+  "occurredAt": "2026-04-03T10:16:03Z",
+  "source": "training-service.stub",
+  "classroomId": "7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21",
+  "cameraId": "9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11",
+  "correlationId": "e4c7aa43-fd87-4db8-a9d4-6644d06df4d9",
+  "payload": {
+    "snapshotKey": "snap_20260403T101601Z_cam9f6e28fb_001",
+    "capturedAt": "2026-04-03T10:16:01Z",
+    "storageProvider": "LOCAL_DEV",
+    "objectKey": "snapshots/classroom/7a4d4eb4/2026/04/03/snap_001.jpg",
+    "relatedCandidateKey": "cand_20260403T101558Z_cam9f6e28fb_001",
+    "contentType": "image/jpeg",
+    "width": 1280,
+    "height": 720,
+    "overlayType": "pose_overlay"
+  }
+}

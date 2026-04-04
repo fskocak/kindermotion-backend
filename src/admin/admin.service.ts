@@ -5,6 +5,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/interfaces/auth-user.interface';
 import { Role } from '../auth/enums/role.enum';
 import { ClassesService } from '../classes/classes.service';
+import { CreateMonitoringConfigDto } from '../monitoring-configs/dto/create-monitoring-config.dto';
+import { MonitoringConfigsService } from '../monitoring-configs/monitoring-configs.service';
+import { UpdateMonitoringConfigDto } from '../monitoring-configs/dto/update-monitoring-config.dto';
+import { CreateInferenceSourceDto } from '../modules/inference-ingest/dto/create-inference-source.dto';
+import { GetInferenceSourcesQueryDto } from '../modules/inference-ingest/dto/get-inference-sources-query.dto';
+import { UpdateInferenceSourceDto } from '../modules/inference-ingest/dto/update-inference-source.dto';
+import { InferenceSourceBindingService } from '../modules/inference-ingest/inference-source-binding.service';
 import { TeachersService } from '../teachers/teachers.service';
 import { CreateClassDto } from './dto/create-class.dto';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
@@ -19,6 +26,8 @@ export class AdminService {
     private readonly prismaService: PrismaService,
     private readonly teachersService: TeachersService,
     private readonly classesService: ClassesService,
+    private readonly monitoringConfigsService: MonitoringConfigsService,
+    private readonly inferenceSourceBindingService: InferenceSourceBindingService,
   ) {}
 
   async createTeacher(createTeacherDto: CreateTeacherDto, currentUser: AuthUser) {
@@ -138,6 +147,117 @@ export class AdminService {
     });
   }
 
+  async createMonitoringConfig(
+    createMonitoringConfigDto: CreateMonitoringConfigDto,
+    currentUser: AuthUser,
+  ) {
+    const monitoringConfig = await this.monitoringConfigsService.createMonitoringConfig(
+      createMonitoringConfigDto,
+      currentUser.sub,
+    );
+
+    await this.createAdminLog(currentUser.sub, {
+      action: 'CREATE_MONITORING_CONFIG',
+      entity: 'monitoring_config',
+      entityId: monitoringConfig.id,
+      details: {
+        classroomId: monitoringConfig.classroomId,
+        proximityThresholdCm: monitoringConfig.proximityThresholdCm,
+      },
+    });
+
+    return monitoringConfig;
+  }
+
+  async createInferenceSource(
+    createInferenceSourceDto: CreateInferenceSourceDto,
+    currentUser: AuthUser,
+  ) {
+    const inferenceSource =
+      await this.inferenceSourceBindingService.createInferenceSource(
+        createInferenceSourceDto,
+      );
+
+    await this.createAdminLog(currentUser.sub, {
+      action: 'CREATE_INFERENCE_SOURCE',
+      entity: 'inference_source',
+      entityId: inferenceSource.id,
+      details: {
+        sourceKey: inferenceSource.sourceKey,
+        classroomId: inferenceSource.classroomId,
+        cameraId: inferenceSource.cameraId,
+        isActive: inferenceSource.isActive,
+      },
+    });
+
+    return inferenceSource;
+  }
+
+  async listInferenceSources(query: GetInferenceSourcesQueryDto) {
+    return this.inferenceSourceBindingService.listInferenceSources(query);
+  }
+
+  async getInferenceSourceById(id: string) {
+    return this.inferenceSourceBindingService.getInferenceSourceById(id);
+  }
+
+  async updateInferenceSource(
+    id: string,
+    updateInferenceSourceDto: UpdateInferenceSourceDto,
+    currentUser: AuthUser,
+  ) {
+    const inferenceSource =
+      await this.inferenceSourceBindingService.updateInferenceSource(
+        id,
+        updateInferenceSourceDto,
+      );
+
+    await this.createAdminLog(currentUser.sub, {
+      action: 'UPDATE_INFERENCE_SOURCE',
+      entity: 'inference_source',
+      entityId: inferenceSource.id,
+      details: {
+        sourceKey: inferenceSource.sourceKey,
+        classroomId: inferenceSource.classroomId,
+        cameraId: inferenceSource.cameraId,
+        isActive: inferenceSource.isActive,
+      },
+    });
+
+    return inferenceSource;
+  }
+
+  async listMonitoringConfigs() {
+    return this.monitoringConfigsService.listMonitoringConfigs();
+  }
+
+  async getMonitoringConfigById(id: string) {
+    return this.monitoringConfigsService.getMonitoringConfigById(id);
+  }
+
+  async updateMonitoringConfig(
+    id: string,
+    updateMonitoringConfigDto: UpdateMonitoringConfigDto,
+    currentUser: AuthUser,
+  ) {
+    const monitoringConfig = await this.monitoringConfigsService.updateMonitoringConfig(
+      id,
+      updateMonitoringConfigDto,
+      currentUser.sub,
+    );
+
+    await this.createAdminLog(currentUser.sub, {
+      action: 'UPDATE_MONITORING_CONFIG',
+      entity: 'monitoring_config',
+      entityId: monitoringConfig.id,
+      details: {
+        classroomId: monitoringConfig.classroomId,
+      },
+    });
+
+    return monitoringConfig;
+  }
+
   async listAdminLogs() {
     const logs = await this.prismaService.admin_logs.findMany({
       orderBy: {
@@ -172,7 +292,7 @@ export class AdminService {
       action: string;
       entity: string;
       entityId?: string;
-      details?: Record<string, string>;
+      details?: Record<string, string | number | boolean>;
     },
   ) {
     await this.prismaService.admin_logs.create({
@@ -192,7 +312,7 @@ export class AdminService {
     }
 
     try {
-      return JSON.parse(details) as Record<string, string>;
+      return JSON.parse(details) as Record<string, string | number | boolean>;
     } catch {
       return details;
     }

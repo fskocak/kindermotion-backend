@@ -1,0 +1,22 @@
+{
+  "eventId": "bb0c0fc6-2147-469c-bdd5-676afefb1a1e",
+  "eventType": "inference.distance.alert.candidate",
+  "eventVersion": "v1",
+  "occurredAt": "2026-04-03T10:16:02Z",
+  "source": "training-service.stub",
+  "classroomId": "7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21",
+  "cameraId": "9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11",
+  "correlationId": "e4c7aa43-fd87-4db8-a9d4-6644d06df4d9",
+  "payload": {
+    "candidateKey": "cand_20260403T101558Z_cam9f6e28fb_001",
+    "startedAt": "2026-04-03T10:15:58Z",
+    "endedAt": "2026-04-03T10:16:01Z",
+    "metricType": "proximity_duration",
+    "severity": "MEDIUM",
+    "distanceScore": 0.81,
+    "durationMs": 3000,
+    "anonymousTrackRefs": ["track_a12", "track_b07"],
+    "zoneId": "reading-corner",
+    "snapshotHint": "snap_20260403T101601Z_cam9f6e28fb_001"
+  }
+}

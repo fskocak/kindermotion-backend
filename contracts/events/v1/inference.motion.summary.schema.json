@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kindermotion/contracts/events/v1/inference.motion.summary.schema.json",
+  "title": "inference.motion.summary v1",
+  "description": "Neutral motion summary emitted by training-service.",
+  "$comment": "Cross-field time ordering such as windowEndedAt >= windowStartedAt should also be enforced by backend runtime validation.",
+  "allOf": [
+    {
+      "$ref": "./event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "inference.motion.summary"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "summaryKey": {
+              "$ref": "./common.schema.json#/$defs/keyString"
+            },
+            "windowStartedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            "windowEndedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            "subjectType": {
+              "$ref": "./common.schema.json#/$defs/subjectType"
+            },
+            "metrics": {
+              "$ref": "./common.schema.json#/$defs/neutralMetrics"
+            },
+            "subjectRef": {
+              "$ref": "./common.schema.json#/$defs/nonEmptyString"
+            },
+            "zoneMetrics": {
+              "type": "object",
+              "description": "Optional per-zone neutral metrics keyed by zone identifier.",
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              "additionalProperties": {
+                "$ref": "./common.schema.json#/$defs/neutralMetrics"
+              }
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "summaryKey",
+            "windowStartedAt",
+            "windowEndedAt",
+            "subjectType",
+            "metrics"
+          ]
+        }
+      }
+    }
+  ]
+}

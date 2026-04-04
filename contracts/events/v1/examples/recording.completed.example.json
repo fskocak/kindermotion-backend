@@ -1,0 +1,19 @@
+{
+  "eventId": "4ab0cc30-fcc5-45ab-9b40-e8392d32c6a5",
+  "eventType": "recording.completed",
+  "eventVersion": "v1",
+  "occurredAt": "2026-04-03T10:21:10Z",
+  "source": "training-service.stub",
+  "classroomId": "7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21",
+  "cameraId": "9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11",
+  "correlationId": "e4c7aa43-fd87-4db8-a9d4-6644d06df4d9",
+  "payload": {
+    "recordingKey": "rec_20260403T101558Z_cam9f6e28fb_001",
+    "startedAt": "2026-04-03T10:15:58Z",
+    "endedAt": "2026-04-03T10:16:10Z",
+    "storageProvider": "LOCAL_DEV",
+    "objectKey": "raw-videos/classroom/7a4d4eb4/2026/04/03/rec_001.mp4",
+    "contentType": "video/mp4",
+    "durationMs": 12000
+  }
+}

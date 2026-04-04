@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kindermotion/contracts/events/v1/event-envelope.schema.json",
+  "title": "KinderMotion Canonical Event Envelope v1",
+  "description": "Shared event envelope for all KinderMotion v1 events.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "eventId": {
+      "$ref": "./common.schema.json#/$defs/uuid"
+    },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[a-z]+(?:\\.[a-z]+)+$",
+      "description": "Lowercase dot notation event type."
+    },
+    "eventVersion": {
+      "const": "v1"
+    },
+    "occurredAt": {
+      "$ref": "./common.schema.json#/$defs/timestamp"
+    },
+    "source": {
+      "$ref": "./common.schema.json#/$defs/source"
+    },
+    "classroomId": {
+      "$ref": "./common.schema.json#/$defs/uuid"
+    },
+    "cameraId": {
+      "$ref": "./common.schema.json#/$defs/uuid"
+    },
+    "correlationId": {
+      "$ref": "./common.schema.json#/$defs/uuid"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Event-specific payload object. Must not be null."
+    }
+  },
+  "required": [
+    "eventId",
+    "eventType",
+    "eventVersion",
+    "occurredAt",
+    "source",
+    "classroomId",
+    "cameraId",
+    "correlationId",
+    "payload"
+  ]
+}
