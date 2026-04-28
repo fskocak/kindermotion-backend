@@ -39,6 +39,7 @@ import { TeachersModule } from './teachers/teachers.module';
         AWS_SECRET_ACCESS_KEY: Joi.string().optional(),
         AWS_SESSION_TOKEN: Joi.string().optional(),
         AWS_S3_ENDPOINT_URL: Joi.string().uri().optional(),
+        AWS_S3_PUBLIC_ENDPOINT_URL: Joi.string().uri().optional(),
         AWS_S3_FORCE_PATH_STYLE: Joi.boolean().default(false),
         AWS_S3_PRESIGN_TTL_SECONDS: Joi.number()
           .integer()

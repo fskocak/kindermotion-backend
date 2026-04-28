@@ -53,6 +53,9 @@ export class TeacherAssetAccessService {
     );
     const sessionToken = this.configService.get<string>('AWS_SESSION_TOKEN');
     const endpoint = this.configService.get<string>('AWS_S3_ENDPOINT_URL');
+    const publicEndpoint = this.configService.get<string>(
+      'AWS_S3_PUBLIC_ENDPOINT_URL',
+    );
     const forcePathStyle = this.configService.get<boolean>(
       'AWS_S3_FORCE_PATH_STYLE',
       false,
@@ -68,7 +71,9 @@ export class TeacherAssetAccessService {
     );
     const s3Client = new S3Client({
       region,
-      ...(endpoint ? { endpoint } : {}),
+      ...(publicEndpoint || endpoint
+        ? { endpoint: publicEndpoint ?? endpoint }
+        : {}),
       forcePathStyle,
       credentials: {
         accessKeyId,
@@ -86,7 +91,7 @@ export class TeacherAssetAccessService {
     const downloadCommand = new GetObjectCommand({
       Bucket: fileAsset.bucket,
       Key: fileAsset.object_key,
-      ResponseContentDisposition: `attachment; filename="${fileAsset.id}"`,
+      ResponseContentDisposition: `attachment; filename="${this.getDownloadFilename(fileAsset)}"`,
       ...(fileAsset.content_type
         ? { ResponseContentType: fileAsset.content_type }
         : {}),
@@ -121,5 +126,16 @@ export class TeacherAssetAccessService {
       downloadUrl: assetUrl,
       expiresAt: null,
     };
+  }
+
+  private getDownloadFilename(fileAsset: FileAssetAccessRecord) {
+    const objectFilename =
+      fileAsset.object_key
+        .split('/')
+        .filter(Boolean)
+        .at(-1)
+        ?.trim() || fileAsset.id;
+
+    return objectFilename.replace(/["\\]/g, '_');
   }
 }
