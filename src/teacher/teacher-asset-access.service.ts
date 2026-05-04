@@ -111,7 +111,9 @@ export class TeacherAssetAccessService {
   private createLocalDevAccess(
     fileAsset: FileAssetAccessRecord,
   ): TeacherAssetAccessView {
-    const baseUrl = this.configService.get<string>('LOCAL_ASSET_BASE_URL');
+    const baseUrl =
+      this.configService.get<string>('LOCAL_ASSET_BASE_URL') ??
+      'http://localhost:8001/media';
 
     if (!baseUrl) {
       throw new ServiceUnavailableException(

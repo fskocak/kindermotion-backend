@@ -2,8 +2,10 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/interfaces/auth-user.interface';
 import { ClassesService } from '../classes/classes.service';
@@ -14,7 +16,13 @@ import { GetTeacherClassStudentsQueryDto } from './dto/get-teacher-class-student
 import { UpdateStudentDto } from '../students/dto/update-student.dto';
 import { GetTeacherAlertsQueryDto } from './dto/get-teacher-alerts-query.dto';
 import { GetTeacherRecordingsQueryDto } from './dto/get-teacher-recordings-query.dto';
+import { CreateMlProcessingJobDto } from './dto/create-ml-processing-job.dto';
+import { UpdateMlTrackMappingsDto } from './dto/update-ml-track-mappings.dto';
 import { DISTANCE_ALERT_STATUSES } from '../modules/inference-ingest/constants/distance-alert-status.constant';
+import {
+  FILE_ASSET_STATUSES,
+  FILE_ASSET_TYPES,
+} from '../modules/inference-ingest/constants/file-asset.constant';
 import { UpdateMonitoringConfigDto } from '../monitoring-configs/dto/update-monitoring-config.dto';
 import type { TeacherAssetAccessView } from './interfaces/teacher-asset-access-view.interface';
 import type {
@@ -69,6 +77,7 @@ type VideoRecordingListRecord = {
   created_at: Date;
   updated_at: Date;
   file_assets: FileAssetRecord;
+  ml_processing_jobs: MlProcessingJobRecord | null;
 };
 
 type SnapshotAssetListRecord = {
@@ -80,6 +89,32 @@ type SnapshotAssetListRecord = {
   file_assets: FileAssetRecord;
 };
 
+type MlArtifactRecord = FileAssetRecord & {
+  storage_provider?: string;
+  bucket?: string | null;
+  object_key?: string;
+};
+
+type MlTrackMappingRecord = {
+  id: string;
+  track_id: number;
+  student_id: string;
+};
+
+type MlProcessingJobRecord = {
+  id: string;
+  status: string;
+  run_id: string | null;
+  track_ids: Prisma.JsonValue | null;
+  error_message: string | null;
+  created_at: Date;
+  updated_at: Date;
+  processed_video_asset?: MlArtifactRecord | null;
+  report_asset?: MlArtifactRecord | null;
+  prediction_csv_asset?: MlArtifactRecord | null;
+  mappings?: MlTrackMappingRecord[];
+};
+
 @Injectable()
 export class TeacherService {
   constructor(
@@ -88,6 +123,7 @@ export class TeacherService {
     private readonly monitoringConfigsService: MonitoringConfigsService,
     private readonly studentsService: StudentsService,
     private readonly teacherAssetAccessService: TeacherAssetAccessService,
+    private readonly configService: ConfigService,
   ) {}
 
   async getMyClasses(currentUser: AuthUser) {
@@ -229,6 +265,48 @@ export class TeacherService {
             content_type: true,
           },
         },
+        ml_processing_jobs: {
+          select: {
+            id: true,
+            status: true,
+            run_id: true,
+            track_ids: true,
+            error_message: true,
+            created_at: true,
+            updated_at: true,
+            processed_video_asset: {
+              select: {
+                id: true,
+                asset_type: true,
+                status: true,
+                content_type: true,
+              },
+            },
+            report_asset: {
+              select: {
+                id: true,
+                asset_type: true,
+                status: true,
+                content_type: true,
+              },
+            },
+            prediction_csv_asset: {
+              select: {
+                id: true,
+                asset_type: true,
+                status: true,
+                content_type: true,
+              },
+            },
+            mappings: {
+              select: {
+                id: true,
+                track_id: true,
+                student_id: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -334,6 +412,367 @@ export class TeacherService {
     await this.classesService.getOwnedClass(recording.classroom_id, currentUser.sub);
 
     return this.teacherAssetAccessService.createAccess(recording.file_assets);
+  }
+
+  async deleteRecording(recordingId: string, currentUser: AuthUser) {
+    const recording = await this.prismaService.video_recordings.findUnique({
+      where: {
+        id: recordingId,
+      },
+      select: {
+        id: true,
+        classroom_id: true,
+        recording_key: true,
+        file_assets: {
+          select: {
+            id: true,
+            object_key: true,
+            storage_provider: true,
+            bucket: true,
+          },
+        },
+        ml_processing_jobs: {
+          select: {
+            id: true,
+            processed_video_asset: {
+              select: {
+                id: true,
+                object_key: true,
+                storage_provider: true,
+                bucket: true,
+              },
+            },
+            report_asset: {
+              select: {
+                id: true,
+                object_key: true,
+                storage_provider: true,
+                bucket: true,
+              },
+            },
+            prediction_csv_asset: {
+              select: {
+                id: true,
+                object_key: true,
+                storage_provider: true,
+                bucket: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!recording) {
+      throw new NotFoundException('Recording not found');
+    }
+
+    await this.classesService.getOwnedClass(recording.classroom_id, currentUser.sub);
+
+    const cleanupAssets = [
+      recording.file_assets,
+      recording.ml_processing_jobs?.processed_video_asset,
+      recording.ml_processing_jobs?.report_asset,
+      recording.ml_processing_jobs?.prediction_csv_asset,
+    ].filter(
+      (
+        value,
+      ): value is {
+        id: string;
+        object_key: string;
+        storage_provider: string;
+        bucket: string | null;
+      } => Boolean(value),
+    );
+
+    await this.cleanupTrainingServiceRecording(
+      recording.recording_key,
+      cleanupAssets.map((asset) => ({
+        objectKey: asset.object_key,
+        storageProvider: asset.storage_provider,
+        bucket: asset.bucket,
+      })),
+    );
+
+    await this.prismaService.$transaction(async (tx) => {
+      if (recording.ml_processing_jobs) {
+        await tx.ml_processing_jobs.delete({
+          where: {
+            id: recording.ml_processing_jobs.id,
+          },
+        });
+      }
+
+      await tx.video_recordings.delete({
+        where: {
+          id: recording.id,
+        },
+      });
+
+      const mlAssetIds = cleanupAssets
+        .slice(1)
+        .map((asset) => asset.id);
+
+      if (mlAssetIds.length > 0) {
+        await tx.file_assets.deleteMany({
+          where: {
+            id: {
+              in: mlAssetIds,
+            },
+          },
+        });
+      }
+
+      await tx.file_assets.delete({
+        where: {
+          id: recording.file_assets.id,
+        },
+      });
+
+      await tx.teacher_logs.create({
+        data: {
+          teacher_id: currentUser.sub,
+          action: 'DELETE_RECORDING',
+          entity: 'video_recording',
+          entity_id: recording.id,
+          details: JSON.stringify({
+            classroomId: recording.classroom_id,
+            recordingKey: recording.recording_key,
+            mlJobDeleted: Boolean(recording.ml_processing_jobs),
+          }),
+        },
+      });
+    });
+
+    return {
+      success: true,
+    };
+  }
+
+  async createMlProcessingJob(
+    createMlProcessingJobDto: CreateMlProcessingJobDto,
+    currentUser: AuthUser,
+  ) {
+    const recording = await this.prismaService.video_recordings.findUnique({
+      where: {
+        recording_key: createMlProcessingJobDto.recordingKey,
+      },
+      select: {
+        id: true,
+        classroom_id: true,
+      },
+    });
+
+    if (!recording) {
+      throw new NotFoundException('Recording not found for ML job');
+    }
+
+    await this.classesService.getOwnedClass(recording.classroom_id, currentUser.sub);
+
+    const existingJob = await this.prismaService.ml_processing_jobs.findUnique({
+      where: {
+        recording_id: recording.id,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (existingJob) {
+      return this.getMlProcessingJob(existingJob.id, currentUser);
+    }
+
+    const job = await this.prismaService.$transaction(async (tx) => {
+      const processedVideoAssetId = createMlProcessingJobDto.artifacts.processedVideo
+        ? await this.createMlArtifactAsset(
+            tx,
+            FILE_ASSET_TYPES.processedVideo,
+            createMlProcessingJobDto.artifacts.processedVideo,
+          )
+        : null;
+      const reportAssetId = createMlProcessingJobDto.artifacts.reportPdf
+        ? await this.createMlArtifactAsset(
+            tx,
+            FILE_ASSET_TYPES.reportPdf,
+            createMlProcessingJobDto.artifacts.reportPdf,
+          )
+        : null;
+      const predictionCsvAssetId = createMlProcessingJobDto.artifacts.predictionCsv
+        ? await this.createMlArtifactAsset(
+            tx,
+            FILE_ASSET_TYPES.predictionCsv,
+            createMlProcessingJobDto.artifacts.predictionCsv,
+          )
+        : null;
+
+      return tx.ml_processing_jobs.create({
+        data: {
+          recording_id: recording.id,
+          classroom_id: recording.classroom_id,
+          status: createMlProcessingJobDto.status,
+          run_id: createMlProcessingJobDto.runId,
+          track_ids: createMlProcessingJobDto.trackIds,
+          error_message: createMlProcessingJobDto.errorMessage,
+          processed_video_asset_id: processedVideoAssetId,
+          report_asset_id: reportAssetId,
+          prediction_csv_asset_id: predictionCsvAssetId,
+        },
+        select: this.getMlProcessingJobSelect(),
+      });
+    });
+
+    return this.mapMlProcessingJob(job);
+  }
+
+  async updateMlTrackMappings(
+    jobId: string,
+    updateMlTrackMappingsDto: UpdateMlTrackMappingsDto,
+    currentUser: AuthUser,
+  ) {
+    const job = await this.prismaService.ml_processing_jobs.findUnique({
+      where: {
+        id: jobId,
+      },
+      select: {
+        id: true,
+        classroom_id: true,
+        track_ids: true,
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException('ML job not found');
+    }
+
+    await this.classesService.getOwnedClass(job.classroom_id, currentUser.sub);
+
+    const trackIds = this.normalizeTrackIds(job.track_ids);
+    const submittedTrackIds = updateMlTrackMappingsDto.mappings.map(
+      (mapping) => mapping.trackId,
+    );
+
+    const unknownTrackId = submittedTrackIds.find(
+      (trackId) => !trackIds.includes(trackId),
+    );
+    if (unknownTrackId !== undefined) {
+      throw new ConflictException(`Track ID ${unknownTrackId} is not part of this ML job`);
+    }
+
+    const students = await this.prismaService.students.findMany({
+      where: {
+        id: {
+          in: updateMlTrackMappingsDto.mappings.map((mapping) => mapping.studentId),
+        },
+        class_id: job.classroom_id,
+      },
+      select: {
+        id: true,
+      },
+    });
+    const validStudentIds = new Set(students.map((student) => student.id));
+    const invalidStudentId = updateMlTrackMappingsDto.mappings.find(
+      (mapping) => !validStudentIds.has(mapping.studentId),
+    )?.studentId;
+
+    if (invalidStudentId) {
+      throw new ConflictException(
+        `Student ${invalidStudentId} does not belong to this classroom`,
+      );
+    }
+
+    const updatedJob = await this.prismaService.$transaction(async (tx) => {
+      await tx.ml_track_student_mappings.deleteMany({
+        where: {
+          job_id: job.id,
+        },
+      });
+
+      await tx.ml_track_student_mappings.createMany({
+        data: updateMlTrackMappingsDto.mappings.map((mapping) => ({
+          job_id: job.id,
+          track_id: mapping.trackId,
+          student_id: mapping.studentId,
+        })),
+      });
+
+      return tx.ml_processing_jobs.findUniqueOrThrow({
+        where: {
+          id: job.id,
+        },
+        select: this.getMlProcessingJobSelect(),
+      });
+    });
+
+    return this.mapMlProcessingJob(updatedJob);
+  }
+
+  async getMlJobAssetAccess(
+    jobId: string,
+    kind: string,
+    currentUser: AuthUser,
+  ): Promise<TeacherAssetAccessView> {
+    const job = await this.prismaService.ml_processing_jobs.findUnique({
+      where: {
+        id: jobId,
+      },
+      select: {
+        classroom_id: true,
+        processed_video_asset: {
+          select: {
+            id: true,
+            asset_type: true,
+            status: true,
+            content_type: true,
+            storage_provider: true,
+            bucket: true,
+            object_key: true,
+          },
+        },
+        report_asset: {
+          select: {
+            id: true,
+            asset_type: true,
+            status: true,
+            content_type: true,
+            storage_provider: true,
+            bucket: true,
+            object_key: true,
+          },
+        },
+        prediction_csv_asset: {
+          select: {
+            id: true,
+            asset_type: true,
+            status: true,
+            content_type: true,
+            storage_provider: true,
+            bucket: true,
+            object_key: true,
+          },
+        },
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException('ML job not found');
+    }
+
+    await this.classesService.getOwnedClass(job.classroom_id, currentUser.sub);
+
+    const asset =
+      kind === 'processed-video'
+        ? job.processed_video_asset
+        : kind === 'report-pdf'
+          ? job.report_asset
+          : kind === 'prediction-csv'
+            ? job.prediction_csv_asset
+            : null;
+
+    if (!asset) {
+      throw new NotFoundException('ML artifact not found');
+    }
+
+    return this.teacherAssetAccessService.createAccess(asset);
   }
 
   async getSnapshotAccess(
@@ -508,8 +947,111 @@ export class TeacherService {
       student.class_id,
       currentUser.sub,
     );
+    const [profile, reports] = await Promise.all([
+      this.studentsService.getStudentProfile(student, ownedClass),
+      this.prismaService.ml_track_student_mappings.findMany({
+        where: {
+          student_id: student.id,
+          job: {
+            classroom_id: ownedClass.id,
+            report_asset: {
+              isNot: null,
+            },
+          },
+        },
+        orderBy: {
+          created_at: 'desc',
+        },
+        select: {
+          track_id: true,
+          job: {
+            select: {
+              id: true,
+              run_id: true,
+              status: true,
+              created_at: true,
+              updated_at: true,
+              video_recordings: {
+                select: {
+                  started_at: true,
+                  ended_at: true,
+                },
+              },
+              report_asset: {
+                select: {
+                  id: true,
+                  asset_type: true,
+                  status: true,
+                  content_type: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
 
-    return this.studentsService.getStudentProfile(student, ownedClass);
+    return {
+      ...profile,
+      reports: reports.map((mapping) => ({
+        jobId: mapping.job.id,
+        runId: mapping.job.run_id,
+        status: mapping.job.status,
+        trackId: mapping.track_id,
+        createdAt: mapping.job.created_at,
+        updatedAt: mapping.job.updated_at,
+        recordingStartedAt: mapping.job.video_recordings.started_at,
+        recordingEndedAt: mapping.job.video_recordings.ended_at,
+        reportAsset: mapping.job.report_asset
+          ? this.mapAsset(mapping.job.report_asset)
+          : null,
+      })),
+    };
+  }
+
+  async getStudentReportAccess(
+    studentId: string,
+    jobId: string,
+    currentUser: AuthUser,
+  ): Promise<TeacherAssetAccessView> {
+    const student = await this.studentsService.getStudentById(studentId);
+    const ownedClass = await this.classesService.getOwnedClass(
+      student.class_id,
+      currentUser.sub,
+    );
+
+    const mapping = await this.prismaService.ml_track_student_mappings.findFirst({
+      where: {
+        student_id: student.id,
+        job_id: jobId,
+        job: {
+          classroom_id: ownedClass.id,
+        },
+      },
+      select: {
+        job: {
+          select: {
+            report_asset: {
+              select: {
+                id: true,
+                asset_type: true,
+                status: true,
+                content_type: true,
+                storage_provider: true,
+                bucket: true,
+                object_key: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!mapping?.job.report_asset) {
+      throw new NotFoundException('Student report not found');
+    }
+
+    return this.teacherAssetAccessService.createAccess(mapping.job.report_asset);
   }
 
   private buildTeacherAlertsWhere(
@@ -578,6 +1120,9 @@ export class TeacherService {
       assetStatus: recording.file_assets.status,
       asset: this.mapAsset(recording.file_assets),
       snapshot: snapshot ? this.mapSnapshot(snapshot) : null,
+      mlJob: recording.ml_processing_jobs
+        ? this.mapMlProcessingJob(recording.ml_processing_jobs)
+        : null,
       access: null,
     };
   }
@@ -600,6 +1145,132 @@ export class TeacherService {
       status: asset.status,
       contentType: asset.content_type,
     };
+  }
+
+  private mapMlProcessingJob(job: MlProcessingJobRecord) {
+    return {
+      id: job.id,
+      status: job.status,
+      runId: job.run_id,
+      trackIds: this.normalizeTrackIds(job.track_ids),
+      errorMessage: job.error_message,
+      createdAt: job.created_at,
+      updatedAt: job.updated_at,
+      processedVideoAsset: job.processed_video_asset
+        ? this.mapAsset(job.processed_video_asset)
+        : null,
+      reportAsset: job.report_asset ? this.mapAsset(job.report_asset) : null,
+      predictionCsvAsset: job.prediction_csv_asset
+        ? this.mapAsset(job.prediction_csv_asset)
+        : null,
+      mappings:
+        job.mappings?.map((mapping) => ({
+          id: mapping.id,
+          trackId: mapping.track_id,
+          studentId: mapping.student_id,
+        })) ?? [],
+    };
+  }
+
+  private normalizeTrackIds(trackIds: Prisma.JsonValue | null): number[] {
+    if (!Array.isArray(trackIds)) {
+      return [];
+    }
+
+    return trackIds
+      .map((trackId) => Number(trackId))
+      .filter((trackId) => Number.isInteger(trackId) && trackId > 0);
+  }
+
+  private getMlProcessingJobSelect() {
+    return {
+      id: true,
+      status: true,
+      run_id: true,
+      track_ids: true,
+      error_message: true,
+      created_at: true,
+      updated_at: true,
+      processed_video_asset: {
+        select: {
+          id: true,
+          asset_type: true,
+          status: true,
+          content_type: true,
+        },
+      },
+      report_asset: {
+        select: {
+          id: true,
+          asset_type: true,
+          status: true,
+          content_type: true,
+        },
+      },
+      prediction_csv_asset: {
+        select: {
+          id: true,
+          asset_type: true,
+          status: true,
+          content_type: true,
+        },
+      },
+      mappings: {
+        select: {
+          id: true,
+          track_id: true,
+          student_id: true,
+        },
+      },
+    } satisfies Prisma.ml_processing_jobsSelect;
+  }
+
+  private async getMlProcessingJob(jobId: string, currentUser: AuthUser) {
+    const job = await this.prismaService.ml_processing_jobs.findUnique({
+      where: {
+        id: jobId,
+      },
+      select: {
+        ...this.getMlProcessingJobSelect(),
+        classroom_id: true,
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException('ML job not found');
+    }
+
+    await this.classesService.getOwnedClass(job.classroom_id, currentUser.sub);
+
+    return this.mapMlProcessingJob(job);
+  }
+
+  private async createMlArtifactAsset(
+    tx: Prisma.TransactionClient,
+    assetType: string,
+    artifact: CreateMlProcessingJobDto['artifacts']['processedVideo'],
+  ) {
+    if (!artifact) {
+      return null;
+    }
+
+    const asset = await tx.file_assets.create({
+      data: {
+        asset_type: assetType,
+        storage_provider: artifact.storageProvider,
+        bucket: artifact.bucket,
+        object_key: artifact.objectKey,
+        content_type: artifact.contentType,
+        size_bytes: artifact.sizeBytes,
+        checksum_sha256: artifact.sha256,
+        status: FILE_ASSET_STATUSES.ready,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return asset.id;
   }
 
   private findMatchingSnapshot(
@@ -641,5 +1312,42 @@ export class TeacherService {
     }
 
     return classes[0];
+  }
+
+  private async cleanupTrainingServiceRecording(
+    recordingKey: string,
+    assets: Array<{
+      objectKey: string;
+      storageProvider: string;
+      bucket: string | null;
+    }>,
+  ) {
+    const trainingServiceBaseUrl =
+      this.configService.get<string>('TRAINING_SERVICE_BASE_URL') ??
+      'http://localhost:8001';
+
+    const response = await fetch(
+      `${trainingServiceBaseUrl.replace(/\/+$/, '')}/camera/cleanup-recording`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          recordingKey,
+          assets,
+        }),
+      },
+    ).catch((error: unknown) => {
+      throw new ServiceUnavailableException(
+        `Training service cleanup failed: ${String(error)}`,
+      );
+    });
+
+    if (!response.ok) {
+      throw new ServiceUnavailableException(
+        'Training service could not clean up recording assets',
+      );
+    }
   }
 }

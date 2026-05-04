@@ -1,6 +1,9 @@
 export const FILE_ASSET_TYPES = {
   recording: 'RECORDING',
   snapshot: 'SNAPSHOT',
+  processedVideo: 'PROCESSED_VIDEO',
+  reportPdf: 'REPORT_PDF',
+  predictionCsv: 'PREDICTION_CSV',
 } as const;
 
 export const FILE_ASSET_STATUSES = {
