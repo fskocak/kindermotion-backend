@@ -185,14 +185,28 @@ export class TeacherService {
     query: GetTeacherRecordingsQueryDto,
     currentUser: AuthUser,
   ): Promise<TeacherRecordingView[]> {
-    const recordings = await this.prismaService.video_recordings.findMany({
-      where: {
-        classes: {
-          is: {
-            teacher_id: currentUser.sub,
-          },
+    const where: Prisma.video_recordingsWhereInput = {
+      classes: {
+        is: {
+          teacher_id: currentUser.sub,
         },
       },
+      classroom_id: query.classId,
+    };
+
+    if (query.date) {
+      const dayStart = new Date(query.date);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+
+      where.started_at = {
+        gte: dayStart,
+        lt: dayEnd,
+      };
+    }
+
+    const recordings = await this.prismaService.video_recordings.findMany({
+      where,
       orderBy: {
         created_at: 'desc',
       },

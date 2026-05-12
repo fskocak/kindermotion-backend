@@ -17,6 +17,8 @@ describe('TeacherAssetAccessService', () => {
     configService = {
       get: jest.fn((key: string, defaultValue?: number) => {
         switch (key) {
+          case 'LOCAL_ASSET_BASE_URL':
+            return 'http://localhost:8001/media';
           case 'AWS_REGION':
             return 'eu-central-1';
           case 'AWS_ACCESS_KEY_ID':
@@ -93,13 +95,15 @@ describe('TeacherAssetAccessService', () => {
   });
 
   it('rejects access when AWS config is missing', async () => {
-    configService.get.mockImplementation((key: string, defaultValue?: number) => {
-      if (key === 'AWS_S3_PRESIGN_TTL_SECONDS') {
-        return defaultValue ?? 300;
-      }
+    configService.get.mockImplementation(
+      (key: string, defaultValue?: number) => {
+        if (key === 'AWS_S3_PRESIGN_TTL_SECONDS') {
+          return defaultValue ?? 300;
+        }
 
-      return undefined;
-    });
+        return undefined;
+      },
+    );
 
     await expect(
       service.createAccess({
@@ -113,5 +117,26 @@ describe('TeacherAssetAccessService', () => {
     ).rejects.toThrow(
       new ServiceUnavailableException('Asset access is not configured'),
     );
+  });
+
+  it('creates direct local dev URLs for LOCAL_DEV assets', async () => {
+    await expect(
+      service.createAccess({
+        id: 'asset-5',
+        storage_provider: 'LOCAL_DEV',
+        bucket: null,
+        object_key: 'raw-videos/classroom-1/video.mp4',
+        content_type: 'video/mp4',
+        status: 'READY',
+      }),
+    ).resolves.toEqual({
+      previewUrl:
+        'http://localhost:8001/media/raw-videos/classroom-1/video.mp4',
+      downloadUrl:
+        'http://localhost:8001/media/raw-videos/classroom-1/video.mp4',
+      expiresAt: null,
+    });
+
+    expect(getSignedUrl).not.toHaveBeenCalled();
   });
 });
