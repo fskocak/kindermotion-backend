@@ -23,9 +23,7 @@ import { TeachersModule } from './teachers/teachers.module';
           .default('development'),
         DATABASE_URL: Joi.string().required(),
         PORT: Joi.number().port().default(3001),
-        FRONTEND_ORIGIN: Joi.string()
-          .uri({ scheme: [/https?/] })
-          .default('http://localhost:3000'),
+        FRONTEND_ORIGIN: Joi.string().default('http://localhost:3000'),
         TRUST_PROXY: Joi.boolean().default(false),
         THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60_000),
         THROTTLE_LIMIT: Joi.number().integer().min(1).default(100),
@@ -40,11 +38,15 @@ import { TeachersModule } from './teachers/teachers.module';
         AWS_ACCESS_KEY_ID: Joi.string().optional(),
         AWS_SECRET_ACCESS_KEY: Joi.string().optional(),
         AWS_SESSION_TOKEN: Joi.string().optional(),
+        AWS_S3_ENDPOINT_URL: Joi.string().uri().optional(),
+        AWS_S3_PUBLIC_ENDPOINT_URL: Joi.string().uri().optional(),
+        AWS_S3_FORCE_PATH_STYLE: Joi.boolean().default(false),
         AWS_S3_PRESIGN_TTL_SECONDS: Joi.number()
           .integer()
           .min(60)
           .max(3600)
           .default(300),
+        LOCAL_ASSET_BASE_URL: Joi.string().uri().optional(),
       }),
     }),
     ThrottlerModule.forRootAsync({

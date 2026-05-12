@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsDateString, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 function toBoundedInteger(
   value: unknown,
@@ -29,6 +29,14 @@ function toBoundedInteger(
 }
 
 export class GetTeacherRecordingsQueryDto {
+  @IsOptional()
+  @IsUUID()
+  classId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
   @IsOptional()
   @Transform(({ value }) => toBoundedInteger(value, 20, { min: 1, max: 100 }))
   @IsInt()

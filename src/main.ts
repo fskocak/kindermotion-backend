@@ -15,8 +15,13 @@ function configureTrustProxy(app: INestApplication, trustProxy: boolean) {
 }
 
 function configureCors(app: INestApplication, frontendOrigin: string) {
+  const origins = frontendOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: frontendOrigin,
+    origin: origins.length > 1 ? origins : origins[0],
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
