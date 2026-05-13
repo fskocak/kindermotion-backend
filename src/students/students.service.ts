@@ -81,7 +81,9 @@ export class StudentsService {
 
     return {
       class: this.mapClass(classItem),
-      items: students.map((student) => this.mapStudent(student, classItem.name)),
+      items: students.map((student) =>
+        this.mapStudent(student, classItem.name),
+      ),
       meta: {
         page,
         limit,
@@ -91,12 +93,18 @@ export class StudentsService {
     };
   }
 
-  async createStudent(createStudentDto: CreateStudentDto, classItem: ClassRecord) {
+  async createStudent(
+    createStudentDto: CreateStudentDto,
+    classItem: ClassRecord,
+  ) {
     const resolvedNames = this.resolveStudentNames({
       fullName: createStudentDto.fullName,
       name: createStudentDto.name,
       surname: createStudentDto.surname,
     });
+    const dateOfBirth = this.normalizeOptionalDate(
+      createStudentDto.dateOfBirth,
+    );
 
     const newStudent = await this.prismaService.students.create({
       data: {
@@ -105,15 +113,19 @@ export class StudentsService {
         name: resolvedNames.name,
         surname: resolvedNames.surname,
         full_name: resolvedNames.fullName,
-        date_of_birth: this.normalizeOptionalDate(createStudentDto.dateOfBirth),
+        date_of_birth: dateOfBirth,
         allergies: this.normalizeOptionalText(createStudentDto.allergies),
         conditions: this.normalizeOptionalText(createStudentDto.conditions),
         medications: this.normalizeOptionalText(createStudentDto.medications),
-        medical_notes: this.normalizeOptionalText(createStudentDto.medicalNotes),
-        age: createStudentDto.age ?? null,
+        medical_notes: this.normalizeOptionalText(
+          createStudentDto.medicalNotes,
+        ),
+        age: this.resolveAge(dateOfBirth, createStudentDto.age),
         gender: this.normalizeOptionalText(createStudentDto.gender),
         health_info: this.normalizeOptionalText(createStudentDto.healthInfo),
-        guardian_name: this.normalizeOptionalText(createStudentDto.guardianName),
+        guardian_name: this.normalizeOptionalText(
+          createStudentDto.guardianName,
+        ),
         guardian_contact_phone: this.normalizeOptionalText(
           createStudentDto.guardianContactPhone,
         ),
@@ -148,7 +160,11 @@ export class StudentsService {
       where: {
         id: existingStudent.id,
       },
-      data: this.buildStudentUpdateData(updateStudentDto, resolvedNames),
+      data: this.buildStudentUpdateData(
+        updateStudentDto,
+        resolvedNames,
+        existingStudent,
+      ),
     });
 
     return this.mapStudent(updatedStudent, classItem.name);
@@ -254,7 +270,7 @@ export class StudentsService {
       medications: student.medications,
       medicalNotes: student.medical_notes,
       healthInfo: student.health_info,
-      age: student.age,
+      age: this.resolveAge(student.date_of_birth, student.age),
       gender: student.gender,
       className: className ?? null,
       guardianName: student.guardian_name,
@@ -282,6 +298,29 @@ export class StudentsService {
     }
 
     return new Date(value);
+  }
+
+  private calculateAge(dateOfBirth: Date | null) {
+    if (!dateOfBirth) {
+      return null;
+    }
+
+    const today = new Date();
+    let age = today.getFullYear() - dateOfBirth.getUTCFullYear();
+    const monthDifference = today.getMonth() - dateOfBirth.getUTCMonth();
+
+    if (
+      monthDifference < 0 ||
+      (monthDifference === 0 && today.getDate() < dateOfBirth.getUTCDate())
+    ) {
+      age -= 1;
+    }
+
+    return age >= 0 ? age : null;
+  }
+
+  private resolveAge(dateOfBirth: Date | null, fallbackAge?: number | null) {
+    return this.calculateAge(dateOfBirth) ?? fallbackAge ?? null;
   }
 
   private resolveStudentNames(params: {
@@ -327,9 +366,18 @@ export class StudentsService {
 
   private buildStudentUpdateData(
     updateStudentDto: UpdateStudentDto,
-    resolvedNames: { fullName: string; name: string | null; surname: string | null } | null,
+    resolvedNames: {
+      fullName: string;
+      name: string | null;
+      surname: string | null;
+    } | null,
+    existingStudent: StudentRecord,
   ): Prisma.studentsUpdateInput {
     const data: Prisma.studentsUpdateInput = {};
+    const dateOfBirth =
+      updateStudentDto.dateOfBirth !== undefined
+        ? this.normalizeOptionalDate(updateStudentDto.dateOfBirth)
+        : existingStudent.date_of_birth;
 
     if (resolvedNames) {
       data.full_name = resolvedNames.fullName;
@@ -342,7 +390,7 @@ export class StudentsService {
     }
 
     if (updateStudentDto.dateOfBirth !== undefined) {
-      data.date_of_birth = this.normalizeOptionalDate(updateStudentDto.dateOfBirth);
+      data.date_of_birth = dateOfBirth;
     }
 
     if (updateStudentDto.allergies !== undefined) {
@@ -354,15 +402,21 @@ export class StudentsService {
     }
 
     if (updateStudentDto.medications !== undefined) {
-      data.medications = this.normalizeOptionalText(updateStudentDto.medications);
+      data.medications = this.normalizeOptionalText(
+        updateStudentDto.medications,
+      );
     }
 
     if (updateStudentDto.medicalNotes !== undefined) {
-      data.medical_notes = this.normalizeOptionalText(updateStudentDto.medicalNotes);
+      data.medical_notes = this.normalizeOptionalText(
+        updateStudentDto.medicalNotes,
+      );
     }
 
     if (updateStudentDto.age !== undefined) {
-      data.age = updateStudentDto.age;
+      data.age = this.resolveAge(dateOfBirth, updateStudentDto.age);
+    } else if (updateStudentDto.dateOfBirth !== undefined) {
+      data.age = this.resolveAge(dateOfBirth);
     }
 
     if (updateStudentDto.gender !== undefined) {
@@ -370,11 +424,15 @@ export class StudentsService {
     }
 
     if (updateStudentDto.healthInfo !== undefined) {
-      data.health_info = this.normalizeOptionalText(updateStudentDto.healthInfo);
+      data.health_info = this.normalizeOptionalText(
+        updateStudentDto.healthInfo,
+      );
     }
 
     if (updateStudentDto.guardianName !== undefined) {
-      data.guardian_name = this.normalizeOptionalText(updateStudentDto.guardianName);
+      data.guardian_name = this.normalizeOptionalText(
+        updateStudentDto.guardianName,
+      );
     }
 
     if (updateStudentDto.guardianContactPhone !== undefined) {

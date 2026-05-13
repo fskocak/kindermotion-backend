@@ -164,21 +164,41 @@ export class TeachersService {
       return {};
     }
 
+    const searchVariants = this.buildSearchVariants(search);
+
     return {
-      OR: [
+      OR: searchVariants.flatMap((searchVariant) => [
         {
           full_name: {
-            contains: search,
+            contains: searchVariant,
             mode: 'insensitive',
           },
         },
         {
           email: {
-            contains: search,
+            contains: searchVariant,
             mode: 'insensitive',
           },
         },
-      ],
+      ]),
     };
+  }
+
+  private buildSearchVariants(search: string) {
+    const normalizedSearch = search.trim();
+    const defaultLowercaseSearch = normalizedSearch.toLowerCase();
+    const turkishLowercaseSearch = normalizedSearch.toLocaleLowerCase('tr-TR');
+
+    return [
+      ...new Set([
+        normalizedSearch,
+        defaultLowercaseSearch,
+        normalizedSearch.toUpperCase(),
+        turkishLowercaseSearch,
+        normalizedSearch.toLocaleUpperCase('tr-TR'),
+        defaultLowercaseSearch.toLocaleUpperCase('tr-TR'),
+        turkishLowercaseSearch.toUpperCase(),
+      ]),
+    ].filter(Boolean);
   }
 }

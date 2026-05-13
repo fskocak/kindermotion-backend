@@ -187,7 +187,10 @@ export class InferenceIngestService {
     return value;
   }
 
-  private getOptionalNumber(event: JsonRecord, key: string): number | undefined {
+  private getOptionalNumber(
+    event: JsonRecord,
+    key: string,
+  ): number | undefined {
     const value = event[key];
 
     if (value === undefined) {
@@ -203,7 +206,10 @@ export class InferenceIngestService {
     return value;
   }
 
-  private getOptionalString(event: JsonRecord, key: string): string | undefined {
+  private getOptionalString(
+    event: JsonRecord,
+    key: string,
+  ): string | undefined {
     const value = event[key];
 
     if (value === undefined) {
@@ -239,7 +245,9 @@ export class InferenceIngestService {
     );
   }
 
-  private toSourceBoundEventIdentity(event: JsonRecord): SourceBoundEventIdentity {
+  private toSourceBoundEventIdentity(
+    event: JsonRecord,
+  ): SourceBoundEventIdentity {
     return {
       source: this.getRequiredString(event, 'source'),
       classroomId: this.getRequiredString(event, 'classroomId'),
@@ -274,7 +282,9 @@ export class InferenceIngestService {
     };
   }
 
-  private toRecordingCompletedEvent(event: JsonRecord): RecordingCompletedEvent {
+  private toRecordingCompletedEvent(
+    event: JsonRecord,
+  ): RecordingCompletedEvent {
     const payload = this.getRequiredRecord(event, 'payload');
 
     return {
@@ -320,7 +330,10 @@ export class InferenceIngestService {
       storageProvider: this.getRequiredString(payload, 'storageProvider'),
       objectKey: this.getRequiredString(payload, 'objectKey'),
       bucket: this.getOptionalString(payload, 'bucket'),
-      relatedCandidateKey: this.getOptionalString(payload, 'relatedCandidateKey'),
+      relatedCandidateKey: this.getOptionalString(
+        payload,
+        'relatedCandidateKey',
+      ),
       width: this.getOptionalNumber(payload, 'width'),
       height: this.getOptionalNumber(payload, 'height'),
       contentType: this.getOptionalString(payload, 'contentType'),
@@ -328,7 +341,10 @@ export class InferenceIngestService {
     };
   }
 
-  private asJsonRecord(body: unknown, message = 'Malformed event body'): JsonRecord {
+  private asJsonRecord(
+    body: unknown,
+    message = 'Malformed event body',
+  ): JsonRecord {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {
       throw InferenceIngestError.badRequest(message);
     }

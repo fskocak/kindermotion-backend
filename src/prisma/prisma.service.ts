@@ -7,7 +7,8 @@ import { PrismaClient } from '@prisma/client';
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(configService: ConfigService) {
     const connectionString = configService.getOrThrow<string>('DATABASE_URL');
-    const schema = configService.get<string>('DATABASE_SCHEMA') ?? 'kindermotion';
+    const schema =
+      configService.get<string>('DATABASE_SCHEMA') ?? 'kindermotion';
 
     super({
       adapter: new PrismaPg({ connectionString }, { schema }),

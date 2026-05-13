@@ -35,7 +35,9 @@ describe('SnapshotReadyHandlerService', () => {
       snapshot_assets: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
-      $transaction: jest.fn().mockImplementation(async (callback) => callback(tx)),
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (callback) => callback(tx)),
     };
     const service = new SnapshotReadyHandlerService(prismaService as never);
 

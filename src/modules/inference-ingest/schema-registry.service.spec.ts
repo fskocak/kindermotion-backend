@@ -19,8 +19,8 @@ describe('SchemaRegistryService', () => {
   });
 
   it('throws for an unsupported event type', () => {
-    expect(() =>
-      service.getValidator('unsupported.event', 'v1'),
-    ).toThrow(InferenceIngestError);
+    expect(() => service.getValidator('unsupported.event', 'v1')).toThrow(
+      InferenceIngestError,
+    );
   });
 });

@@ -137,7 +137,10 @@ export class TeacherService {
       throw new NotFoundException('Alert not found');
     }
 
-    await this.classesService.getOwnedClass(alert.classroom_id, currentUser.sub);
+    await this.classesService.getOwnedClass(
+      alert.classroom_id,
+      currentUser.sub,
+    );
 
     if (alert.status === DISTANCE_ALERT_STATUSES.acknowledged) {
       return this.mapAcknowledgedAlert(alert);
@@ -331,7 +334,10 @@ export class TeacherService {
       throw new NotFoundException('Recording not found');
     }
 
-    await this.classesService.getOwnedClass(recording.classroom_id, currentUser.sub);
+    await this.classesService.getOwnedClass(
+      recording.classroom_id,
+      currentUser.sub,
+    );
 
     return this.teacherAssetAccessService.createAccess(recording.file_assets);
   }
@@ -365,7 +371,10 @@ export class TeacherService {
       throw new NotFoundException('Snapshot not found');
     }
 
-    await this.classesService.getOwnedClass(snapshot.classroom_id, currentUser.sub);
+    await this.classesService.getOwnedClass(
+      snapshot.classroom_id,
+      currentUser.sub,
+    );
 
     return this.teacherAssetAccessService.createAccess(snapshot.file_assets);
   }
@@ -452,7 +461,8 @@ export class TeacherService {
     updateStudentDto: UpdateStudentDto,
     currentUser: AuthUser,
   ) {
-    const existingStudent = await this.studentsService.getStudentById(studentId);
+    const existingStudent =
+      await this.studentsService.getStudentById(studentId);
     const ownedClass = await this.classesService.getOwnedClass(
       existingStudent.class_id,
       currentUser.sub,
@@ -479,9 +489,13 @@ export class TeacherService {
   }
 
   async deleteStudent(studentId: string, currentUser: AuthUser) {
-    const existingStudent = await this.studentsService.getStudentById(studentId);
+    const existingStudent =
+      await this.studentsService.getStudentById(studentId);
 
-    await this.classesService.getOwnedClass(existingStudent.class_id, currentUser.sub);
+    await this.classesService.getOwnedClass(
+      existingStudent.class_id,
+      currentUser.sub,
+    );
     await this.studentsService.deleteStudent(studentId);
 
     await this.prismaService.teacher_logs.create({
@@ -628,7 +642,9 @@ export class TeacherService {
   }
 
   private async getSingleOwnedClass(currentUser: AuthUser) {
-    const classes = await this.classesService.getTeacherClasses(currentUser.sub);
+    const classes = await this.classesService.getTeacherClasses(
+      currentUser.sub,
+    );
 
     if (classes.length === 0) {
       throw new NotFoundException('Class not found');

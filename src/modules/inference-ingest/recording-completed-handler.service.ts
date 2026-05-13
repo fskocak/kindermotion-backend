@@ -17,17 +17,18 @@ export class RecordingCompletedHandlerService {
   async handleRecordingCompleted(
     event: RecordingCompletedEvent,
   ): Promise<EventProcessingOutcome> {
-    const existingRecording = await this.prismaService.video_recordings.findFirst({
-      where: {
-        OR: [
-          { event_id: event.eventId },
-          { recording_key: event.payload.recordingKey },
-        ],
-      },
-      select: {
-        id: true,
-      },
-    });
+    const existingRecording =
+      await this.prismaService.video_recordings.findFirst({
+        where: {
+          OR: [
+            { event_id: event.eventId },
+            { recording_key: event.payload.recordingKey },
+          ],
+        },
+        select: {
+          id: true,
+        },
+      });
 
     if (existingRecording) {
       this.logger.log(

@@ -36,23 +36,29 @@ export class InferenceSourceBindingService {
   async createInferenceSource(
     createInferenceSourceDto: CreateInferenceSourceDto,
   ): Promise<InferenceSourceView> {
-    await this.classesService.getClassById(createInferenceSourceDto.classroomId);
+    await this.classesService.getClassById(
+      createInferenceSourceDto.classroomId,
+    );
 
     try {
-      const inferenceSource = await this.prismaService.inference_sources.create({
-        data: {
-          source_key: createInferenceSourceDto.sourceKey,
-          classroom_id: createInferenceSourceDto.classroomId,
-          camera_id: createInferenceSourceDto.cameraId,
-          is_active: createInferenceSourceDto.isActive,
+      const inferenceSource = await this.prismaService.inference_sources.create(
+        {
+          data: {
+            source_key: createInferenceSourceDto.sourceKey,
+            classroom_id: createInferenceSourceDto.classroomId,
+            camera_id: createInferenceSourceDto.cameraId,
+            is_active: createInferenceSourceDto.isActive,
+          },
+          select: this.inferenceSourceSelect,
         },
-        select: this.inferenceSourceSelect,
-      });
+      );
 
       return this.mapInferenceSource(inferenceSource);
     } catch (error: unknown) {
       if (this.isUniqueConstraintError(error)) {
-        throw new ConflictException('Inference source with this sourceKey already exists');
+        throw new ConflictException(
+          'Inference source with this sourceKey already exists',
+        );
       }
 
       throw error;
@@ -62,13 +68,14 @@ export class InferenceSourceBindingService {
   async listInferenceSources(
     query: GetInferenceSourcesQueryDto,
   ): Promise<InferenceSourceView[]> {
-    const inferenceSources = await this.prismaService.inference_sources.findMany({
-      where: this.buildInferenceSourcesWhere(query),
-      orderBy: {
-        created_at: 'desc',
-      },
-      select: this.inferenceSourceSelect,
-    });
+    const inferenceSources =
+      await this.prismaService.inference_sources.findMany({
+        where: this.buildInferenceSourcesWhere(query),
+        orderBy: {
+          created_at: 'desc',
+        },
+        select: this.inferenceSourceSelect,
+      });
 
     return inferenceSources.map((inferenceSource) =>
       this.mapInferenceSource(inferenceSource),
@@ -76,12 +83,13 @@ export class InferenceSourceBindingService {
   }
 
   async getInferenceSourceById(id: string): Promise<InferenceSourceView> {
-    const inferenceSource = await this.prismaService.inference_sources.findUnique({
-      where: {
-        id,
-      },
-      select: this.inferenceSourceSelect,
-    });
+    const inferenceSource =
+      await this.prismaService.inference_sources.findUnique({
+        where: {
+          id,
+        },
+        select: this.inferenceSourceSelect,
+      });
 
     if (!inferenceSource) {
       throw new NotFoundException('Inference source binding not found');
@@ -97,31 +105,36 @@ export class InferenceSourceBindingService {
     await this.getInferenceSourceById(id);
 
     if (updateInferenceSourceDto.classroomId !== undefined) {
-      await this.classesService.getClassById(updateInferenceSourceDto.classroomId);
+      await this.classesService.getClassById(
+        updateInferenceSourceDto.classroomId,
+      );
     }
 
-    const updatedInferenceSource = await this.prismaService.inference_sources.update({
-      where: {
-        id,
-      },
-      data: {
-        ...(updateInferenceSourceDto.classroomId !== undefined
-          ? { classroom_id: updateInferenceSourceDto.classroomId }
-          : {}),
-        ...(updateInferenceSourceDto.cameraId !== undefined
-          ? { camera_id: updateInferenceSourceDto.cameraId }
-          : {}),
-        ...(updateInferenceSourceDto.isActive !== undefined
-          ? { is_active: updateInferenceSourceDto.isActive }
-          : {}),
-      },
-      select: this.inferenceSourceSelect,
-    });
+    const updatedInferenceSource =
+      await this.prismaService.inference_sources.update({
+        where: {
+          id,
+        },
+        data: {
+          ...(updateInferenceSourceDto.classroomId !== undefined
+            ? { classroom_id: updateInferenceSourceDto.classroomId }
+            : {}),
+          ...(updateInferenceSourceDto.cameraId !== undefined
+            ? { camera_id: updateInferenceSourceDto.cameraId }
+            : {}),
+          ...(updateInferenceSourceDto.isActive !== undefined
+            ? { is_active: updateInferenceSourceDto.isActive }
+            : {}),
+        },
+        select: this.inferenceSourceSelect,
+      });
 
     return this.mapInferenceSource(updatedInferenceSource);
   }
 
-  async getSourceBindingByKey(sourceKey: string): Promise<InferenceSourceBinding> {
+  async getSourceBindingByKey(
+    sourceKey: string,
+  ): Promise<InferenceSourceBinding> {
     const binding = await this.prismaService.inference_sources.findUnique({
       where: {
         source_key: sourceKey,

@@ -1,7 +1,4 @@
-import {
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CreateMonitoringConfigDto } from './dto/create-monitoring-config.dto';
 import { MonitoringConfigsService } from './monitoring-configs.service';
 
@@ -65,15 +62,15 @@ describe('MonitoringConfigsService', () => {
       updated_at: new Date('2026-04-04T12:00:00.000Z'),
     });
 
-    await expect(service.createMonitoringConfig(dto, 'admin-1')).resolves.toMatchObject(
-      {
-        id: 'config-1',
-        classroomId: dto.classroomId,
-        motionSummaryEnabled: false,
-        proximityThresholdCm: 150,
-        updatedByUserId: 'admin-1',
-      },
-    );
+    await expect(
+      service.createMonitoringConfig(dto, 'admin-1'),
+    ).resolves.toMatchObject({
+      id: 'config-1',
+      classroomId: dto.classroomId,
+      motionSummaryEnabled: false,
+      proximityThresholdCm: 150,
+      updatedByUserId: 'admin-1',
+    });
   });
 
   it('rejects duplicate classroom configs with a controlled conflict', async () => {
@@ -88,10 +85,16 @@ describe('MonitoringConfigsService', () => {
     };
 
     classesService.getClassById.mockResolvedValue({ id: dto.classroomId });
-    prismaService.monitoring_configs.findUnique.mockResolvedValue({ id: 'config-1' });
+    prismaService.monitoring_configs.findUnique.mockResolvedValue({
+      id: 'config-1',
+    });
 
-    await expect(service.createMonitoringConfig(dto, 'admin-1')).rejects.toThrow(
-      new ConflictException('Monitoring config already exists for this classroom'),
+    await expect(
+      service.createMonitoringConfig(dto, 'admin-1'),
+    ).rejects.toThrow(
+      new ConflictException(
+        'Monitoring config already exists for this classroom',
+      ),
     );
   });
 
@@ -110,8 +113,8 @@ describe('MonitoringConfigsService', () => {
       new NotFoundException('Class not found'),
     );
 
-    await expect(service.createMonitoringConfig(dto, 'admin-1')).rejects.toThrow(
-      new NotFoundException('Class not found'),
-    );
+    await expect(
+      service.createMonitoringConfig(dto, 'admin-1'),
+    ).rejects.toThrow(new NotFoundException('Class not found'));
   });
 });

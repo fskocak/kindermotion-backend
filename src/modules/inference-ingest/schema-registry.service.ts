@@ -34,7 +34,9 @@ export class SchemaRegistryService {
   }
 
   isSupportedEventType(value: string): value is InferenceEventType {
-    return SUPPORTED_INFERENCE_EVENT_TYPES.includes(value as InferenceEventType);
+    return SUPPORTED_INFERENCE_EVENT_TYPES.includes(
+      value as InferenceEventType,
+    );
   }
 
   getValidator(
@@ -65,7 +67,10 @@ export class SchemaRegistryService {
   }
 
   private registerBaseSchemas() {
-    const baseSchemaFiles = ['common.schema.json', 'event-envelope.schema.json'];
+    const baseSchemaFiles = [
+      'common.schema.json',
+      'event-envelope.schema.json',
+    ];
 
     for (const fileName of baseSchemaFiles) {
       const schema = this.readSchemaDocument(fileName);
@@ -75,7 +80,9 @@ export class SchemaRegistryService {
 
   private registerEventSchemas() {
     for (const eventType of SUPPORTED_INFERENCE_EVENT_TYPES) {
-      const schema = this.readSchemaDocument(INFERENCE_EVENT_SCHEMA_FILES[eventType]);
+      const schema = this.readSchemaDocument(
+        INFERENCE_EVENT_SCHEMA_FILES[eventType],
+      );
       const validator = this.ajv.compile(schema);
       this.validators.set(eventType, validator);
     }

@@ -1,10 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import type { IngestResult } from './interfaces/ingest-result.interface';
 import { InferenceIngestService } from './inference-ingest.service';
 

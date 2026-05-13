@@ -130,11 +130,8 @@ export class TeacherAssetAccessService {
 
   private getDownloadFilename(fileAsset: FileAssetAccessRecord) {
     const objectFilename =
-      fileAsset.object_key
-        .split('/')
-        .filter(Boolean)
-        .at(-1)
-        ?.trim() || fileAsset.id;
+      fileAsset.object_key.split('/').filter(Boolean).at(-1)?.trim() ||
+      fileAsset.id;
 
     return objectFilename.replace(/["\\]/g, '_');
   }

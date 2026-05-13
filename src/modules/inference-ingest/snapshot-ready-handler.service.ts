@@ -16,17 +16,19 @@ export class SnapshotReadyHandlerService {
   async handleSnapshotReady(
     event: SnapshotReadyEvent,
   ): Promise<EventProcessingOutcome> {
-    const existingSnapshot = await this.prismaService.snapshot_assets.findFirst({
-      where: {
-        OR: [
-          { event_id: event.eventId },
-          { snapshot_key: event.payload.snapshotKey },
-        ],
+    const existingSnapshot = await this.prismaService.snapshot_assets.findFirst(
+      {
+        where: {
+          OR: [
+            { event_id: event.eventId },
+            { snapshot_key: event.payload.snapshotKey },
+          ],
+        },
+        select: {
+          id: true,
+        },
       },
-      select: {
-        id: true,
-      },
-    });
+    );
 
     if (existingSnapshot) {
       this.logger.log(
