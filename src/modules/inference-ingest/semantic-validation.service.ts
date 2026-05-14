@@ -36,8 +36,16 @@ export class SemanticValidationService {
           'payload.endedAt',
           details,
         );
-        this.validateNonNegativeInteger(payload['durationMs'], 'payload.durationMs', details);
-        this.validateUnitInterval(payload['distanceScore'], 'payload.distanceScore', details);
+        this.validateNonNegativeInteger(
+          payload['durationMs'],
+          'payload.durationMs',
+          details,
+        );
+        this.validateUnitInterval(
+          payload['distanceScore'],
+          'payload.distanceScore',
+          details,
+        );
         return details;
       case INFERENCE_EVENT_TYPES.inferenceMotionSummary:
         this.validateTimeOrder(
@@ -47,7 +55,11 @@ export class SemanticValidationService {
           'payload.windowEndedAt',
           details,
         );
-        this.validateUnitInterval(payload['confidence'], 'payload.confidence', details);
+        this.validateUnitInterval(
+          payload['confidence'],
+          'payload.confidence',
+          details,
+        );
         return details;
       case INFERENCE_EVENT_TYPES.recordingCompleted:
         this.validateTimeOrder(
@@ -57,7 +69,11 @@ export class SemanticValidationService {
           'payload.endedAt',
           details,
         );
-        this.validateNonNegativeInteger(payload['durationMs'], 'payload.durationMs', details);
+        this.validateNonNegativeInteger(
+          payload['durationMs'],
+          'payload.durationMs',
+          details,
+        );
         return details;
       case INFERENCE_EVENT_TYPES.snapshotReady:
         this.validateTimestampField(
@@ -136,7 +152,12 @@ export class SemanticValidationService {
       return;
     }
 
-    if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value > 1) {
+    if (
+      typeof value !== 'number' ||
+      Number.isNaN(value) ||
+      value < 0 ||
+      value > 1
+    ) {
       details.push({
         path,
         message: `${path} must be between 0 and 1`,

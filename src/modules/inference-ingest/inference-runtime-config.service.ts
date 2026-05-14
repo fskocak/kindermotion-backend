@@ -13,9 +13,8 @@ export class InferenceRuntimeConfigService {
   async getRuntimeConfigBySourceKey(
     sourceKey: string,
   ): Promise<InferenceRuntimeConfig> {
-    const binding = await this.inferenceSourceBindingService.getSourceBindingByKey(
-      sourceKey,
-    );
+    const binding =
+      await this.inferenceSourceBindingService.getSourceBindingByKey(sourceKey);
     const monitoringConfig =
       await this.monitoringConfigsService.getMonitoringConfigByClassroomId(
         binding.classroomId,

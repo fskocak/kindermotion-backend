@@ -76,7 +76,9 @@ describe('InferenceSourceBindingService', () => {
     prismaService.inference_sources.create.mockRejectedValue({ code: 'P2002' });
 
     await expect(service.createInferenceSource(dto)).rejects.toThrow(
-      new ConflictException('Inference source with this sourceKey already exists'),
+      new ConflictException(
+        'Inference source with this sourceKey already exists',
+      ),
     );
   });
 
@@ -118,17 +120,18 @@ describe('InferenceSourceBindingService', () => {
       isActive: false,
     };
 
-    prismaService.inference_sources.findUnique
-      .mockResolvedValueOnce({
-        id: 'source-1',
-        source_key: 'training-service.stub',
-        classroom_id: '7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21',
-        camera_id: '9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11',
-        is_active: true,
-        created_at: new Date('2026-04-04T15:00:00.000Z'),
-        updated_at: new Date('2026-04-04T15:00:00.000Z'),
-      });
-    classesService.getClassById.mockResolvedValue({ id: updateDto.classroomId });
+    prismaService.inference_sources.findUnique.mockResolvedValueOnce({
+      id: 'source-1',
+      source_key: 'training-service.stub',
+      classroom_id: '7a4d4eb4-bc13-4c39-a1dc-e4ab62b91c21',
+      camera_id: '9f6e28fb-bf2d-4e87-a28a-fbdbba0f7b11',
+      is_active: true,
+      created_at: new Date('2026-04-04T15:00:00.000Z'),
+      updated_at: new Date('2026-04-04T15:00:00.000Z'),
+    });
+    classesService.getClassById.mockResolvedValue({
+      id: updateDto.classroomId,
+    });
     prismaService.inference_sources.update.mockResolvedValue({
       id: 'source-1',
       source_key: 'training-service.stub',
@@ -193,7 +196,9 @@ describe('InferenceSourceBindingService', () => {
 
     await expect(
       service.getSourceBindingByKey('missing-source'),
-    ).rejects.toThrow(new NotFoundException('Inference source binding not found'));
+    ).rejects.toThrow(
+      new NotFoundException('Inference source binding not found'),
+    );
   });
 
   it('returns inactive bindings without failing the lookup endpoint path', async () => {

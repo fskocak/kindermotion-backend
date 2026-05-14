@@ -34,19 +34,26 @@ export class MonitoringConfigsService {
     createMonitoringConfigDto: CreateMonitoringConfigDto,
     updatedByUserId: string,
   ): Promise<MonitoringConfigView> {
-    await this.classesService.getClassById(createMonitoringConfigDto.classroomId);
-    await this.assertClassroomHasNoConfig(createMonitoringConfigDto.classroomId);
+    await this.classesService.getClassById(
+      createMonitoringConfigDto.classroomId,
+    );
+    await this.assertClassroomHasNoConfig(
+      createMonitoringConfigDto.classroomId,
+    );
 
     try {
       const createdConfig = await this.prismaService.monitoring_configs.create({
         data: {
           classroom_id: createMonitoringConfigDto.classroomId,
           is_enabled: createMonitoringConfigDto.isEnabled,
-          distance_alerts_enabled: createMonitoringConfigDto.distanceAlertsEnabled,
-          motion_summary_enabled: createMonitoringConfigDto.motionSummaryEnabled,
+          distance_alerts_enabled:
+            createMonitoringConfigDto.distanceAlertsEnabled,
+          motion_summary_enabled:
+            createMonitoringConfigDto.motionSummaryEnabled,
           recording_enabled: createMonitoringConfigDto.recordingEnabled,
           snapshot_enabled: createMonitoringConfigDto.snapshotEnabled,
-          proximity_threshold_cm: createMonitoringConfigDto.proximityThresholdCm,
+          proximity_threshold_cm:
+            createMonitoringConfigDto.proximityThresholdCm,
           updated_by_user_id: updatedByUserId,
         },
       });
@@ -154,7 +161,8 @@ export class MonitoringConfigsService {
     updateMonitoringConfigDto: UpdateMonitoringConfigDto,
     updatedByUserId: string,
   ): Promise<MonitoringConfigView> {
-    const existingConfig = await this.getMonitoringConfigByClassroomId(classroomId);
+    const existingConfig =
+      await this.getMonitoringConfigByClassroomId(classroomId);
 
     return this.updateMonitoringConfig(
       existingConfig.id,
@@ -164,14 +172,15 @@ export class MonitoringConfigsService {
   }
 
   private async assertClassroomHasNoConfig(classroomId: string) {
-    const existingConfig = await this.prismaService.monitoring_configs.findUnique({
-      where: {
-        classroom_id: classroomId,
-      },
-      select: {
-        id: true,
-      },
-    });
+    const existingConfig =
+      await this.prismaService.monitoring_configs.findUnique({
+        where: {
+          classroom_id: classroomId,
+        },
+        select: {
+          id: true,
+        },
+      });
 
     if (existingConfig) {
       throw new ConflictException(

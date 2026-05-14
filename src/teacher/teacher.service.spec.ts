@@ -337,21 +337,25 @@ describe('TeacherService', () => {
         id: 'class-1',
       },
     ]);
-    monitoringConfigsService.getMonitoringConfigByClassroomId.mockResolvedValue({
-      id: 'config-1',
-      classroomId: 'class-1',
-      isEnabled: true,
-      distanceAlertsEnabled: true,
-      motionSummaryEnabled: false,
-      recordingEnabled: true,
-      snapshotEnabled: true,
-      proximityThresholdCm: 150,
-      updatedByUserId: 'admin-1',
-      createdAt: new Date('2026-04-04T12:00:00.000Z'),
-      updatedAt: new Date('2026-04-04T12:00:00.000Z'),
-    });
+    monitoringConfigsService.getMonitoringConfigByClassroomId.mockResolvedValue(
+      {
+        id: 'config-1',
+        classroomId: 'class-1',
+        isEnabled: true,
+        distanceAlertsEnabled: true,
+        motionSummaryEnabled: false,
+        recordingEnabled: true,
+        snapshotEnabled: true,
+        proximityThresholdCm: 150,
+        updatedByUserId: 'admin-1',
+        createdAt: new Date('2026-04-04T12:00:00.000Z'),
+        updatedAt: new Date('2026-04-04T12:00:00.000Z'),
+      },
+    );
 
-    await expect(service.getMonitoringConfig(currentUser)).resolves.toMatchObject({
+    await expect(
+      service.getMonitoringConfig(currentUser),
+    ).resolves.toMatchObject({
       id: 'config-1',
       classroomId: 'class-1',
       proximityThresholdCm: 150,
@@ -368,19 +372,21 @@ describe('TeacherService', () => {
         id: 'class-1',
       },
     ]);
-    monitoringConfigsService.updateMonitoringConfigByClassroomId.mockResolvedValue({
-      id: 'config-1',
-      classroomId: 'class-1',
-      isEnabled: true,
-      distanceAlertsEnabled: true,
-      motionSummaryEnabled: true,
-      recordingEnabled: true,
-      snapshotEnabled: false,
-      proximityThresholdCm: 180,
-      updatedByUserId: currentUser.sub,
-      createdAt: new Date('2026-04-04T12:00:00.000Z'),
-      updatedAt: new Date('2026-04-04T12:30:00.000Z'),
-    });
+    monitoringConfigsService.updateMonitoringConfigByClassroomId.mockResolvedValue(
+      {
+        id: 'config-1',
+        classroomId: 'class-1',
+        isEnabled: true,
+        distanceAlertsEnabled: true,
+        motionSummaryEnabled: true,
+        recordingEnabled: true,
+        snapshotEnabled: false,
+        proximityThresholdCm: 180,
+        updatedByUserId: currentUser.sub,
+        createdAt: new Date('2026-04-04T12:00:00.000Z'),
+        updatedAt: new Date('2026-04-04T12:30:00.000Z'),
+      },
+    );
 
     await expect(
       service.updateMonitoringConfig(
@@ -872,8 +878,6 @@ describe('TeacherService', () => {
 
     await expect(
       service.getRecordingAccess('recording-12', currentUser),
-    ).rejects.toThrow(
-      new ConflictException('Asset metadata is incomplete'),
-    );
+    ).rejects.toThrow(new ConflictException('Asset metadata is incomplete'));
   });
 });

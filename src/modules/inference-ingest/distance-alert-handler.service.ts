@@ -2,9 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DISTANCE_ALERT_STATUSES } from './constants/distance-alert-status.constant';
 import type { EventProcessingOutcome } from './interfaces/event-processing-outcome.interface';
-import type {
-  DistanceAlertCandidateEvent,
-} from './interfaces/distance-alert-candidate-event.interface';
+import type { DistanceAlertCandidateEvent } from './interfaces/distance-alert-candidate-event.interface';
 
 @Injectable()
 export class DistanceAlertHandlerService {

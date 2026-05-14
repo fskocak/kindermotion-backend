@@ -46,9 +46,11 @@ describe('InferenceIngestService', () => {
       processingResult: 'created',
     });
     inferenceSourceBindingService.validateEventBinding.mockResolvedValue([]);
-    recordingCompletedHandlerService.handleRecordingCompleted.mockResolvedValue({
-      processingResult: 'created',
-    });
+    recordingCompletedHandlerService.handleRecordingCompleted.mockResolvedValue(
+      {
+        processingResult: 'created',
+      },
+    );
     snapshotReadyHandlerService.handleSnapshotReady.mockResolvedValue({
       processingResult: 'created',
     });
@@ -97,7 +99,9 @@ describe('InferenceIngestService', () => {
   it.each(['invalid body', null, ['invalid', 'array']])(
     'rejects non-object body values with bad request: %p',
     async (body) => {
-      await expect(service.ingestEvent(body)).rejects.toThrow(InferenceIngestError);
+      await expect(service.ingestEvent(body)).rejects.toThrow(
+        InferenceIngestError,
+      );
     },
   );
 
@@ -155,13 +159,17 @@ describe('InferenceIngestService', () => {
       processingResult: 'created',
     });
 
-    expect(distanceAlertHandlerService.handleCandidate).toHaveBeenCalledTimes(1);
+    expect(distanceAlertHandlerService.handleCandidate).toHaveBeenCalledTimes(
+      1,
+    );
   });
 
   it('routes valid recording.completed events to authoritative handling', async () => {
-    recordingCompletedHandlerService.handleRecordingCompleted.mockResolvedValue({
-      processingResult: 'created',
-    });
+    recordingCompletedHandlerService.handleRecordingCompleted.mockResolvedValue(
+      {
+        processingResult: 'created',
+      },
+    );
     inferenceSourceBindingService.validateEventBinding.mockResolvedValue([]);
 
     await expect(
@@ -179,8 +187,7 @@ describe('InferenceIngestService', () => {
           startedAt: '2026-04-03T10:15:58Z',
           endedAt: '2026-04-03T10:16:10Z',
           storageProvider: 'LOCAL_DEV',
-          objectKey:
-            'raw-videos/classroom/7a4d4eb4/2026/04/03/rec_001.mp4',
+          objectKey: 'raw-videos/classroom/7a4d4eb4/2026/04/03/rec_001.mp4',
           contentType: 'video/mp4',
           durationMs: 12000,
         },
@@ -216,8 +223,7 @@ describe('InferenceIngestService', () => {
           snapshotKey: 'snap_20260403T101601Z_cam9f6e28fb_001',
           capturedAt: '2026-04-03T10:16:01Z',
           storageProvider: 'LOCAL_DEV',
-          objectKey:
-            'snapshots/classroom/7a4d4eb4/2026/04/03/snap_001.jpg',
+          objectKey: 'snapshots/classroom/7a4d4eb4/2026/04/03/snap_001.jpg',
           relatedCandidateKey: 'cand_20260403T101558Z_cam9f6e28fb_001',
           contentType: 'image/jpeg',
           width: 1280,
@@ -231,7 +237,9 @@ describe('InferenceIngestService', () => {
       processingResult: 'created',
     });
 
-    expect(snapshotReadyHandlerService.handleSnapshotReady).toHaveBeenCalledTimes(1);
+    expect(
+      snapshotReadyHandlerService.handleSnapshotReady,
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('keeps non-handled events on accepted-only behavior', async () => {
@@ -270,7 +278,9 @@ describe('InferenceIngestService', () => {
     expect(
       recordingCompletedHandlerService.handleRecordingCompleted,
     ).not.toHaveBeenCalled();
-    expect(snapshotReadyHandlerService.handleSnapshotReady).not.toHaveBeenCalled();
+    expect(
+      snapshotReadyHandlerService.handleSnapshotReady,
+    ).not.toHaveBeenCalled();
   });
 
   it('returns a controlled 422 when the source binding does not match event camera/classroom values', async () => {
@@ -296,8 +306,7 @@ describe('InferenceIngestService', () => {
           startedAt: '2026-04-03T10:15:58Z',
           endedAt: '2026-04-03T10:16:10Z',
           storageProvider: 'LOCAL_DEV',
-          objectKey:
-            'raw-videos/classroom/7a4d4eb4/2026/04/03/rec_001.mp4',
+          objectKey: 'raw-videos/classroom/7a4d4eb4/2026/04/03/rec_001.mp4',
         },
       }),
     ).rejects.toMatchObject({

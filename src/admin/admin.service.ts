@@ -1,6 +1,4 @@
-import {
-  Injectable,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/interfaces/auth-user.interface';
 import { Role } from '../auth/enums/role.enum';
@@ -30,7 +28,10 @@ export class AdminService {
     private readonly inferenceSourceBindingService: InferenceSourceBindingService,
   ) {}
 
-  async createTeacher(createTeacherDto: CreateTeacherDto, currentUser: AuthUser) {
+  async createTeacher(
+    createTeacherDto: CreateTeacherDto,
+    currentUser: AuthUser,
+  ) {
     const teacher = await this.teachersService.createTeacher(createTeacherDto);
 
     await this.createAdminLog(currentUser.sub, {
@@ -151,10 +152,11 @@ export class AdminService {
     createMonitoringConfigDto: CreateMonitoringConfigDto,
     currentUser: AuthUser,
   ) {
-    const monitoringConfig = await this.monitoringConfigsService.createMonitoringConfig(
-      createMonitoringConfigDto,
-      currentUser.sub,
-    );
+    const monitoringConfig =
+      await this.monitoringConfigsService.createMonitoringConfig(
+        createMonitoringConfigDto,
+        currentUser.sub,
+      );
 
     await this.createAdminLog(currentUser.sub, {
       action: 'CREATE_MONITORING_CONFIG',
@@ -240,11 +242,12 @@ export class AdminService {
     updateMonitoringConfigDto: UpdateMonitoringConfigDto,
     currentUser: AuthUser,
   ) {
-    const monitoringConfig = await this.monitoringConfigsService.updateMonitoringConfig(
-      id,
-      updateMonitoringConfigDto,
-      currentUser.sub,
-    );
+    const monitoringConfig =
+      await this.monitoringConfigsService.updateMonitoringConfig(
+        id,
+        updateMonitoringConfigDto,
+        currentUser.sub,
+      );
 
     await this.createAdminLog(currentUser.sub, {
       action: 'UPDATE_MONITORING_CONFIG',

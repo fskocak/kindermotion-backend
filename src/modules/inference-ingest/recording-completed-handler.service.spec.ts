@@ -35,9 +35,13 @@ describe('RecordingCompletedHandlerService', () => {
       video_recordings: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
-      $transaction: jest.fn().mockImplementation(async (callback) => callback(tx)),
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (callback) => callback(tx)),
     };
-    const service = new RecordingCompletedHandlerService(prismaService as never);
+    const service = new RecordingCompletedHandlerService(
+      prismaService as never,
+    );
 
     await expect(service.handleRecordingCompleted(event)).resolves.toEqual({
       processingResult: 'created',
@@ -84,7 +88,9 @@ describe('RecordingCompletedHandlerService', () => {
       },
       $transaction: jest.fn(),
     };
-    const service = new RecordingCompletedHandlerService(prismaService as never);
+    const service = new RecordingCompletedHandlerService(
+      prismaService as never,
+    );
 
     await expect(service.handleRecordingCompleted(event)).resolves.toEqual({
       processingResult: 'duplicate',
@@ -100,7 +106,9 @@ describe('RecordingCompletedHandlerService', () => {
       },
       $transaction: jest.fn(),
     };
-    const service = new RecordingCompletedHandlerService(prismaService as never);
+    const service = new RecordingCompletedHandlerService(
+      prismaService as never,
+    );
 
     await expect(service.handleRecordingCompleted(event)).resolves.toEqual({
       processingResult: 'duplicate',
