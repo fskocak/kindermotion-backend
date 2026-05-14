@@ -47,6 +47,9 @@ import { TeachersModule } from './teachers/teachers.module';
           .max(3600)
           .default(300),
         LOCAL_ASSET_BASE_URL: Joi.string().uri().optional(),
+        TRAINING_SERVICE_BASE_URL: Joi.string()
+          .uri()
+          .default('http://localhost:8001'),
       }),
     }),
     ThrottlerModule.forRootAsync({

@@ -16,6 +16,26 @@ export interface TeacherSnapshotView {
   access: TeacherAssetAccessView | null;
 }
 
+export interface TeacherMlTrackMappingView {
+  id: string;
+  trackId: number;
+  studentId: string;
+}
+
+export interface TeacherMlProcessingJobView {
+  id: string;
+  status: string;
+  runId: string | null;
+  trackIds: number[];
+  errorMessage: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  processedVideoAsset: TeacherRecordingAssetView | null;
+  reportAsset: TeacherRecordingAssetView | null;
+  predictionCsvAsset: TeacherRecordingAssetView | null;
+  mappings: TeacherMlTrackMappingView[];
+}
+
 export interface TeacherRecordingView {
   id: string;
   classroomId: string;
@@ -29,5 +49,6 @@ export interface TeacherRecordingView {
   assetStatus: string;
   asset: TeacherRecordingAssetView;
   snapshot: TeacherSnapshotView | null;
+  mlJob: TeacherMlProcessingJobView | null;
   access: TeacherAssetAccessView | null;
 }

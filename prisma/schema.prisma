@@ -38,6 +38,7 @@ model classes {
   distance_alerts  distance_alerts[]
   inference_sources inference_sources[]
   monitoring_configs monitoring_configs[]
+  ml_processing_jobs ml_processing_jobs[]
   snapshot_assets  snapshot_assets[]
   teachers         teachers           @relation(fields: [teacher_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   students         students[]
@@ -74,6 +75,7 @@ model students {
   classes            classes              @relation(fields: [class_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   student_activities student_activities[]
   student_milestones student_milestones[]
+  ml_track_student_mappings ml_track_student_mappings[]
 
   @@index([class_id], map: "idx_students_class_id")
 }
@@ -198,6 +200,9 @@ model file_assets {
   updated_at      DateTime          @updatedAt @db.Timestamptz(6)
   snapshot_assets snapshot_assets?
   video_recordings video_recordings?
+  ml_processed_video_job ml_processing_jobs? @relation("MlProcessedVideoAsset")
+  ml_report_job ml_processing_jobs? @relation("MlReportAsset")
+  ml_prediction_csv_job ml_processing_jobs? @relation("MlPredictionCsvAsset")
 
   @@index([asset_type], map: "idx_file_assets_asset_type")
   @@index([created_at(sort: Desc)], map: "idx_file_assets_created_at")
@@ -219,6 +224,7 @@ model video_recordings {
   updated_at     DateTime    @updatedAt @db.Timestamptz(6)
   classes        classes     @relation(fields: [classroom_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   file_assets    file_assets @relation(fields: [file_asset_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ml_processing_jobs ml_processing_jobs?
 
   @@index([camera_id], map: "idx_video_recordings_camera_id")
   @@index([classroom_id], map: "idx_video_recordings_classroom_id")
@@ -242,4 +248,43 @@ model snapshot_assets {
   @@index([camera_id], map: "idx_snapshot_assets_camera_id")
   @@index([classroom_id], map: "idx_snapshot_assets_classroom_id")
   @@index([created_at(sort: Desc)], map: "idx_snapshot_assets_created_at")
+}
+
+model ml_processing_jobs {
+  id                       String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recording_id             String                      @unique @db.Uuid
+  classroom_id             String                      @db.Uuid
+  status                   String
+  run_id                   String?
+  track_ids                Json?
+  error_message            String?
+  processed_video_asset_id String?                     @unique @db.Uuid
+  report_asset_id          String?                     @unique @db.Uuid
+  prediction_csv_asset_id  String?                     @unique @db.Uuid
+  created_at               DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                    @updatedAt @db.Timestamptz(6)
+  classes                  classes                     @relation(fields: [classroom_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  video_recordings         video_recordings            @relation(fields: [recording_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  processed_video_asset    file_assets?                @relation("MlProcessedVideoAsset", fields: [processed_video_asset_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  report_asset             file_assets?                @relation("MlReportAsset", fields: [report_asset_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  prediction_csv_asset     file_assets?                @relation("MlPredictionCsvAsset", fields: [prediction_csv_asset_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  mappings                 ml_track_student_mappings[]
+
+  @@index([classroom_id], map: "idx_ml_processing_jobs_classroom_id")
+  @@index([created_at(sort: Desc)], map: "idx_ml_processing_jobs_created_at")
+  @@index([status], map: "idx_ml_processing_jobs_status")
+}
+
+model ml_track_student_mappings {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  job_id     String             @db.Uuid
+  track_id   Int
+  student_id String             @db.Uuid
+  created_at DateTime           @default(now()) @db.Timestamptz(6)
+  job        ml_processing_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students   students           @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([job_id, track_id], map: "uq_ml_track_student_mappings_job_track")
+  @@unique([job_id, student_id], map: "uq_ml_track_student_mappings_job_student")
+  @@index([student_id], map: "idx_ml_track_student_mappings_student_id")
 }

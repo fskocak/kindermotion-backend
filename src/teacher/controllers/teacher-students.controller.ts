@@ -71,4 +71,17 @@ export class TeacherStudentsController {
   ) {
     return this.teacherService.getStudentProfile(studentId, currentUser);
   }
+
+  @Get(':studentId/reports/:jobId/access')
+  getStudentReportAccess(
+    @Param('studentId') studentId: string,
+    @Param('jobId') jobId: string,
+    @CurrentUser() currentUser: AuthUser,
+  ) {
+    return this.teacherService.getStudentReportAccess(
+      studentId,
+      jobId,
+      currentUser,
+    );
+  }
 }
