@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -18,6 +20,7 @@ import { GetTeacherAlertsQueryDto } from './dto/get-teacher-alerts-query.dto';
 import { GetTeacherRecordingsQueryDto } from './dto/get-teacher-recordings-query.dto';
 import { CreateMlProcessingJobDto } from './dto/create-ml-processing-job.dto';
 import { UpdateMlTrackMappingsDto } from './dto/update-ml-track-mappings.dto';
+import { UpsertTeacherAlertWatchPairDto } from './dto/upsert-teacher-alert-watch-pair.dto';
 import { DISTANCE_ALERT_STATUSES } from '../modules/inference-ingest/constants/distance-alert-status.constant';
 import {
   FILE_ASSET_STATUSES,
@@ -33,6 +36,7 @@ import { TeacherAssetAccessService } from './teacher-asset-access.service';
 
 type DistanceAlertListRecord = {
   id: string;
+  candidate_key: string;
   classroom_id: string;
   camera_id: string;
   severity: string;
@@ -46,11 +50,42 @@ type DistanceAlertListRecord = {
   updated_at: Date;
 };
 
+type AlertMediaRecordingRecord = {
+  id: string;
+  recording_key: string;
+  classroom_id: string;
+  camera_id: string;
+  started_at: Date;
+  ended_at: Date;
+  file_assets: FileAssetAccessRecord;
+};
+
 type DistanceAlertStatusRecord = {
   id: string;
   classroom_id: string;
   status: string;
   updated_at: Date;
+};
+
+type AlertWatchPairRecord = {
+  id: string;
+  classroom_id: string;
+  first_student_id: string;
+  second_student_id: string;
+  threshold_px: number;
+  is_active: boolean;
+  created_at: Date;
+  updated_at: Date;
+  first_student: {
+    id: string;
+    full_name: string;
+    student_id: number | null;
+  };
+  second_student: {
+    id: string;
+    full_name: string;
+    student_id: number | null;
+  };
 };
 
 type FileAssetRecord = {
@@ -117,6 +152,8 @@ type MlProcessingJobRecord = {
 
 @Injectable()
 export class TeacherService {
+  private readonly logger = new Logger(TeacherService.name);
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly classesService: ClassesService,
@@ -130,6 +167,116 @@ export class TeacherService {
     return this.classesService.getTeacherClasses(currentUser.sub);
   }
 
+  async getAlertWatchPair(classroomId: string, currentUser: AuthUser) {
+    await this.classesService.getOwnedClass(classroomId, currentUser.sub);
+
+    const watchPair =
+      await this.prismaService.distance_alert_watch_pairs.findUnique({
+        where: {
+          classroom_id: classroomId,
+        },
+        select: this.getAlertWatchPairSelect(),
+      });
+
+    return watchPair ? this.mapAlertWatchPair(watchPair) : null;
+  }
+
+  async upsertAlertWatchPair(
+    dto: UpsertTeacherAlertWatchPairDto,
+    currentUser: AuthUser,
+  ) {
+    if (dto.firstStudentId === dto.secondStudentId) {
+      throw new BadRequestException('Watch pair requires two different students');
+    }
+
+    await this.classesService.getOwnedClass(dto.classroomId, currentUser.sub);
+    await this.ensureWatchPairStudentsBelongToClass(
+      dto.classroomId,
+      dto.firstStudentId,
+      dto.secondStudentId,
+    );
+
+    const watchPair =
+      await this.prismaService.distance_alert_watch_pairs.upsert({
+        where: {
+          classroom_id: dto.classroomId,
+        },
+        create: {
+          classroom_id: dto.classroomId,
+          first_student_id: dto.firstStudentId,
+          second_student_id: dto.secondStudentId,
+          threshold_px: 120,
+          is_active: true,
+        },
+        update: {
+          first_student_id: dto.firstStudentId,
+          second_student_id: dto.secondStudentId,
+          threshold_px: 120,
+          is_active: true,
+        },
+        select: this.getAlertWatchPairSelect(),
+      });
+
+    await this.prismaService.teacher_logs.create({
+      data: {
+        teacher_id: currentUser.sub,
+        action: 'UPSERT_DISTANCE_ALERT_WATCH_PAIR',
+        entity: 'distance_alert_watch_pair',
+        entity_id: watchPair.id,
+        details: JSON.stringify({
+          classroomId: dto.classroomId,
+          firstStudentId: dto.firstStudentId,
+          secondStudentId: dto.secondStudentId,
+          thresholdPx: 120,
+        }),
+      },
+    });
+
+    return this.mapAlertWatchPair(watchPair);
+  }
+
+  async deleteAlertWatchPair(classroomId: string, currentUser: AuthUser) {
+    await this.classesService.getOwnedClass(classroomId, currentUser.sub);
+
+    const watchPair =
+      await this.prismaService.distance_alert_watch_pairs.findUnique({
+        where: {
+          classroom_id: classroomId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+    if (!watchPair) {
+      return {
+        success: true,
+      };
+    }
+
+    await this.prismaService.distance_alert_watch_pairs.delete({
+      where: {
+        classroom_id: classroomId,
+      },
+    });
+
+    await this.prismaService.teacher_logs.create({
+      data: {
+        teacher_id: currentUser.sub,
+        action: 'DELETE_DISTANCE_ALERT_WATCH_PAIR',
+        entity: 'distance_alert_watch_pair',
+        entity_id: watchPair.id,
+        details: JSON.stringify({
+          classroomId,
+        }),
+      },
+    });
+
+    return {
+      success: true,
+    };
+  }
+
   async getAlerts(query: GetTeacherAlertsQueryDto, currentUser: AuthUser) {
     const alerts = await this.prismaService.distance_alerts.findMany({
       where: this.buildTeacherAlertsWhere(currentUser.sub, query.status),
@@ -139,6 +286,7 @@ export class TeacherService {
       take: query.limit,
       select: {
         id: true,
+        candidate_key: true,
         classroom_id: true,
         camera_id: true,
         severity: true,
@@ -153,7 +301,19 @@ export class TeacherService {
       },
     });
 
-    return alerts.map((alert) => this.mapDistanceAlert(alert));
+    const recordings = await this.findAlertMediaRecordings(alerts, currentUser);
+    const recordingsByAlertId = new Map(
+      alerts.map((alert) => [
+        alert.id,
+        this.findMatchingAlertRecording(alert, recordings),
+      ]),
+    );
+
+    return Promise.all(
+      alerts.map((alert) =>
+        this.mapDistanceAlert(alert, recordingsByAlertId.get(alert.id) ?? null),
+      ),
+    );
   }
 
   async acknowledgeAlert(alertId: string, currentUser: AuthUser) {
@@ -223,7 +383,13 @@ export class TeacherService {
   async getRecordings(
     query: GetTeacherRecordingsQueryDto,
     currentUser: AuthUser,
-  ): Promise<TeacherRecordingView[]> {
+  ): Promise<{
+    items: TeacherRecordingView[];
+    meta: { page: number; limit: number; total: number; totalPages: number };
+  }> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const skip = (page - 1) * limit;
     const where: Prisma.video_recordingsWhereInput = {
       classes: {
         is: {
@@ -244,77 +410,98 @@ export class TeacherService {
       };
     }
 
-    const recordings = await this.prismaService.video_recordings.findMany({
-      where,
-      orderBy: {
-        created_at: 'desc',
-      },
-      take: query.limit,
-      select: {
-        id: true,
-        classroom_id: true,
-        camera_id: true,
-        status: true,
-        started_at: true,
-        ended_at: true,
-        duration_ms: true,
-        created_at: true,
-        updated_at: true,
-        file_assets: {
-          select: {
-            id: true,
-            asset_type: true,
-            status: true,
-            content_type: true,
+    const [recordings, total] = await Promise.all([
+      this.prismaService.video_recordings.findMany({
+        where,
+        orderBy: [
+          {
+            started_at: 'desc',
           },
-        },
-        ml_processing_jobs: {
-          select: {
-            id: true,
-            status: true,
-            run_id: true,
-            track_ids: true,
-            error_message: true,
-            created_at: true,
-            updated_at: true,
-            processed_video_asset: {
-              select: {
-                id: true,
-                asset_type: true,
-                status: true,
-                content_type: true,
-              },
-            },
-            report_asset: {
-              select: {
-                id: true,
-                asset_type: true,
-                status: true,
-                content_type: true,
-              },
-            },
-            prediction_csv_asset: {
-              select: {
-                id: true,
-                asset_type: true,
-                status: true,
-                content_type: true,
-              },
-            },
-            mappings: {
-              select: {
-                id: true,
-                track_id: true,
-                student_id: true,
-              },
+          {
+            created_at: 'desc',
+          },
+        ],
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          classroom_id: true,
+          camera_id: true,
+          status: true,
+          started_at: true,
+          ended_at: true,
+          duration_ms: true,
+          created_at: true,
+          updated_at: true,
+          file_assets: {
+            select: {
+              id: true,
+              asset_type: true,
+              status: true,
+              content_type: true,
             },
           },
+          ml_processing_jobs: {
+            select: {
+              id: true,
+              status: true,
+              run_id: true,
+              track_ids: true,
+              error_message: true,
+              created_at: true,
+              updated_at: true,
+              processed_video_asset: {
+                select: {
+                  id: true,
+                  asset_type: true,
+                  status: true,
+                  content_type: true,
+                },
+              },
+              report_asset: {
+                select: {
+                  id: true,
+                  asset_type: true,
+                  status: true,
+                  content_type: true,
+                },
+              },
+              prediction_csv_asset: {
+                select: {
+                  id: true,
+                  asset_type: true,
+                  status: true,
+                  content_type: true,
+                },
+              },
+              mappings: {
+                select: {
+                  id: true,
+                  track_id: true,
+                  student_id: true,
+                },
+              },
+            },
+          },
         },
-      },
-    });
+      }),
+      this.prismaService.video_recordings.count({
+        where,
+      }),
+    ]);
+
+    const meta = {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
 
     if (recordings.length === 0) {
-      return [];
+      return {
+        items: [],
+        meta,
+      };
     }
 
     const snapshotPairs = Array.from(
@@ -375,12 +562,15 @@ export class TeacherService {
       snapshotsByPair.set(pairKey, currentSnapshots);
     }
 
-    return recordings.map((recording) =>
-      this.mapRecording(
-        recording,
-        this.findMatchingSnapshot(recording, snapshotsByPair),
+    return {
+      items: recordings.map((recording) =>
+        this.mapRecording(
+          recording,
+          this.findMatchingSnapshot(recording, snapshotsByPair),
+        ),
       ),
-    );
+      meta,
+    };
   }
 
   async getRecordingAccess(
@@ -491,15 +681,6 @@ export class TeacherService {
       } => Boolean(value),
     );
 
-    await this.cleanupTrainingServiceRecording(
-      recording.recording_key,
-      cleanupAssets.map((asset) => ({
-        objectKey: asset.object_key,
-        storageProvider: asset.storage_provider,
-        bucket: asset.bucket,
-      })),
-    );
-
     await this.prismaService.$transaction(async (tx) => {
       if (recording.ml_processing_jobs) {
         await tx.ml_processing_jobs.delete({
@@ -548,6 +729,19 @@ export class TeacherService {
           }),
         },
       });
+    });
+
+    await this.cleanupTrainingServiceRecording(
+      recording.recording_key,
+      cleanupAssets.map((asset) => ({
+        objectKey: asset.object_key,
+        storageProvider: asset.storage_provider,
+        bucket: asset.bucket,
+      })),
+    ).catch((error: unknown) => {
+      this.logger.warn(
+        `Recording assets cleanup failed after database delete recordingId=${recording.id}: ${String(error)}`,
+      );
     });
 
     return {
@@ -1092,7 +1286,179 @@ export class TeacherService {
     };
   }
 
-  private mapDistanceAlert(alert: DistanceAlertListRecord) {
+  private async ensureWatchPairStudentsBelongToClass(
+    classroomId: string,
+    firstStudentId: string,
+    secondStudentId: string,
+  ) {
+    const students = await this.prismaService.students.findMany({
+      where: {
+        class_id: classroomId,
+        id: {
+          in: [firstStudentId, secondStudentId],
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (students.length !== 2) {
+      throw new BadRequestException(
+        'Watch pair students must belong to the selected class',
+      );
+    }
+  }
+
+  private getAlertWatchPairSelect() {
+    return {
+      id: true,
+      classroom_id: true,
+      first_student_id: true,
+      second_student_id: true,
+      threshold_px: true,
+      is_active: true,
+      created_at: true,
+      updated_at: true,
+      first_student: {
+        select: {
+          id: true,
+          full_name: true,
+          student_id: true,
+        },
+      },
+      second_student: {
+        select: {
+          id: true,
+          full_name: true,
+          student_id: true,
+        },
+      },
+    };
+  }
+
+  private mapAlertWatchPair(watchPair: AlertWatchPairRecord) {
+    return {
+      id: watchPair.id,
+      classroomId: watchPair.classroom_id,
+      firstStudentId: watchPair.first_student_id,
+      secondStudentId: watchPair.second_student_id,
+      thresholdPx: watchPair.threshold_px,
+      isActive: watchPair.is_active,
+      createdAt: watchPair.created_at,
+      updatedAt: watchPair.updated_at,
+      firstStudent: {
+        id: watchPair.first_student.id,
+        fullName: watchPair.first_student.full_name,
+        studentId: watchPair.first_student.student_id,
+      },
+      secondStudent: {
+        id: watchPair.second_student.id,
+        fullName: watchPair.second_student.full_name,
+        studentId: watchPair.second_student.student_id,
+      },
+    };
+  }
+
+  private async findAlertMediaRecordings(
+    alerts: DistanceAlertListRecord[],
+    currentUser: AuthUser,
+  ): Promise<AlertMediaRecordingRecord[]> {
+    const alertRecordingWindows = alerts.map((alert) => ({
+      classroom_id: alert.classroom_id,
+      camera_id: alert.camera_id,
+      started_at: {
+        lte: alert.started_at,
+      },
+      ended_at: {
+        gte: alert.started_at,
+      },
+    }));
+
+    if (alertRecordingWindows.length === 0) {
+      return [];
+    }
+
+    const recordingKeyFilters = this.extractAlertRecordingKeys(alerts).map(
+      (recordingKey) => ({
+        recording_key: recordingKey,
+      }),
+    );
+
+    return this.prismaService.video_recordings.findMany({
+      where: {
+        classes: {
+          is: {
+            teacher_id: currentUser.sub,
+          },
+        },
+        file_assets: {
+          is: {
+            status: FILE_ASSET_STATUSES.ready,
+          },
+        },
+        OR: [...alertRecordingWindows, ...recordingKeyFilters],
+      },
+      orderBy: {
+        started_at: 'desc',
+      },
+      select: {
+        id: true,
+        recording_key: true,
+        classroom_id: true,
+        camera_id: true,
+        started_at: true,
+        ended_at: true,
+        file_assets: {
+          select: {
+            id: true,
+            asset_type: true,
+            status: true,
+            content_type: true,
+            storage_provider: true,
+            bucket: true,
+            object_key: true,
+          },
+        },
+      },
+    });
+  }
+
+  private findMatchingAlertRecording(
+    alert: DistanceAlertListRecord,
+    recordings: AlertMediaRecordingRecord[],
+  ) {
+    return (
+      recordings.find(
+        (recording) =>
+          recording.classroom_id === alert.classroom_id &&
+          recording.camera_id === alert.camera_id &&
+          alert.candidate_key.includes(recording.recording_key),
+      ) ??
+      recordings.find(
+        (recording) =>
+          recording.classroom_id === alert.classroom_id &&
+          recording.camera_id === alert.camera_id &&
+          recording.started_at.getTime() <= alert.started_at.getTime() &&
+          recording.ended_at.getTime() >= alert.started_at.getTime(),
+      ) ?? null
+    );
+  }
+
+  private extractAlertRecordingKeys(alerts: DistanceAlertListRecord[]) {
+    return Array.from(
+      new Set(
+        alerts
+          .map((alert) => alert.candidate_key.match(/rec_\d{8}T\d{6}Z_[^_]+/)?.[0])
+          .filter((recordingKey): recordingKey is string => Boolean(recordingKey)),
+      ),
+    );
+  }
+
+  private async mapDistanceAlert(
+    alert: DistanceAlertListRecord,
+    recording: AlertMediaRecordingRecord | null,
+  ) {
     return {
       id: alert.id,
       classroomId: alert.classroom_id,
@@ -1106,6 +1472,27 @@ export class TeacherService {
       status: alert.status,
       createdAt: alert.created_at,
       updatedAt: alert.updated_at,
+      media: recording ? await this.mapAlertMedia(alert, recording) : null,
+    };
+  }
+
+  private async mapAlertMedia(
+    alert: DistanceAlertListRecord,
+    recording: AlertMediaRecordingRecord,
+  ) {
+    const alertOffsetSeconds = Math.max(
+      0,
+      (alert.started_at.getTime() - recording.started_at.getTime()) / 1000,
+    );
+
+    return {
+      recordingId: recording.id,
+      recordingStartedAt: recording.started_at,
+      recordingEndedAt: recording.ended_at,
+      alertOffsetSeconds,
+      access: await this.teacherAssetAccessService.createAccess(
+        recording.file_assets,
+      ),
     };
   }
 

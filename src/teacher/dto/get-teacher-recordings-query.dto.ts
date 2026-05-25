@@ -37,6 +37,12 @@ function toBoundedInteger(
 
 export class GetTeacherRecordingsQueryDto {
   @IsOptional()
+  @Transform(({ value }) => toBoundedInteger(value, 1, { min: 1 }))
+  @IsInt()
+  @Min(1)
+  page = 1;
+
+  @IsOptional()
   @IsUUID()
   classId?: string;
 
@@ -45,9 +51,9 @@ export class GetTeacherRecordingsQueryDto {
   date?: string;
 
   @IsOptional()
-  @Transform(({ value }) => toBoundedInteger(value, 20, { min: 1, max: 100 }))
+  @Transform(({ value }) => toBoundedInteger(value, 10, { min: 1, max: 100 }))
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit = 10;
 }
