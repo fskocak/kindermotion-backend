@@ -36,6 +36,7 @@ model classes {
   teacher_id       String             @db.Uuid
   created_at       DateTime           @default(now()) @db.Timestamptz(6)
   distance_alerts  distance_alerts[]
+  distance_alert_watch_pairs distance_alert_watch_pairs?
   inference_sources inference_sources[]
   monitoring_configs monitoring_configs[]
   ml_processing_jobs ml_processing_jobs[]
@@ -76,6 +77,8 @@ model students {
   student_activities student_activities[]
   student_milestones student_milestones[]
   ml_track_student_mappings ml_track_student_mappings[]
+  first_distance_alert_watch_pairs distance_alert_watch_pairs[] @relation("FirstWatchPairStudent")
+  second_distance_alert_watch_pairs distance_alert_watch_pairs[] @relation("SecondWatchPairStudent")
 
   @@index([class_id], map: "idx_students_class_id")
 }
@@ -152,6 +155,24 @@ model distance_alerts {
   @@index([classroom_id], map: "idx_distance_alerts_classroom_id")
   @@index([created_at(sort: Desc)], map: "idx_distance_alerts_created_at")
   @@index([status], map: "idx_distance_alerts_status")
+}
+
+model distance_alert_watch_pairs {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  classroom_id      String   @unique @db.Uuid
+  first_student_id  String   @db.Uuid
+  second_student_id String   @db.Uuid
+  threshold_px      Int      @default(120)
+  is_active         Boolean  @default(true)
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @updatedAt @db.Timestamptz(6)
+  classes           classes  @relation(fields: [classroom_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  first_student     students @relation("FirstWatchPairStudent", fields: [first_student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  second_student    students @relation("SecondWatchPairStudent", fields: [second_student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([first_student_id], map: "idx_distance_alert_watch_pairs_first_student_id")
+  @@index([second_student_id], map: "idx_distance_alert_watch_pairs_second_student_id")
+  @@index([is_active], map: "idx_distance_alert_watch_pairs_is_active")
 }
 
 model inference_sources {

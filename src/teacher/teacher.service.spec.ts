@@ -25,6 +25,7 @@ describe('TeacherService', () => {
     video_recordings: {
       findMany: jest.Mock;
       findUnique: jest.Mock;
+      count: jest.Mock;
     };
     snapshot_assets: {
       findMany: jest.Mock;
@@ -64,6 +65,7 @@ describe('TeacherService', () => {
       video_recordings: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
       },
       snapshot_assets: {
         findMany: jest.fn(),
@@ -99,6 +101,7 @@ describe('TeacherService', () => {
       monitoringConfigsService as never,
       studentsService as never,
       teacherAssetAccessService as never,
+      {} as never,
     );
   });
 
@@ -106,6 +109,7 @@ describe('TeacherService', () => {
     prismaService.distance_alerts.findMany.mockResolvedValue([
       {
         id: 'alert-1',
+        candidate_key: 'cand_rec_20260404T085950Z_camera01_10000_20',
         classroom_id: 'class-1',
         camera_id: 'camera-1',
         severity: 'HIGH',
@@ -119,6 +123,30 @@ describe('TeacherService', () => {
         updated_at: new Date('2026-04-04T09:00:06.000Z'),
       },
     ]);
+    prismaService.video_recordings.findMany.mockResolvedValue([
+      {
+        id: 'recording-1',
+        recording_key: 'rec_20260404T085950Z_camera01',
+        classroom_id: 'class-1',
+        camera_id: 'camera-1',
+        started_at: new Date('2026-04-04T08:59:50.000Z'),
+        ended_at: new Date('2026-04-04T09:00:20.000Z'),
+        file_assets: {
+          id: 'asset-1',
+          asset_type: 'RECORDING',
+          status: 'READY',
+          content_type: 'video/mp4',
+          storage_provider: 'LOCAL_DEV',
+          bucket: null,
+          object_key: 'recordings/class-1/video.mp4',
+        },
+      },
+    ]);
+    teacherAssetAccessService.createAccess.mockResolvedValue({
+      previewUrl: 'http://localhost:8001/media/recordings/class-1/video.mp4',
+      downloadUrl: 'http://localhost:8001/media/recordings/class-1/video.mp4',
+      expiresAt: null,
+    });
 
     await expect(
       service.getAlerts({ limit: 20 }, currentUser),
@@ -132,6 +160,17 @@ describe('TeacherService', () => {
         distanceScore: 0.91,
         durationMs: 5000,
         status: DISTANCE_ALERT_STATUSES.active,
+        media: {
+          recordingId: 'recording-1',
+          alertOffsetSeconds: 10,
+          access: {
+            previewUrl:
+              'http://localhost:8001/media/recordings/class-1/video.mp4',
+            downloadUrl:
+              'http://localhost:8001/media/recordings/class-1/video.mp4',
+            expiresAt: null,
+          },
+        },
       },
     ]);
 
@@ -149,6 +188,7 @@ describe('TeacherService', () => {
       take: 20,
       select: {
         id: true,
+        candidate_key: true,
         classroom_id: true,
         camera_id: true,
         severity: true,
@@ -162,6 +202,66 @@ describe('TeacherService', () => {
         updated_at: true,
       },
     });
+    expect(prismaService.video_recordings.findMany).toHaveBeenCalledWith({
+      where: {
+        classes: {
+          is: {
+            teacher_id: currentUser.sub,
+          },
+        },
+        file_assets: {
+          is: {
+            status: 'READY',
+          },
+        },
+        OR: [
+          {
+            classroom_id: 'class-1',
+            camera_id: 'camera-1',
+            started_at: {
+              lte: new Date('2026-04-04T09:00:00.000Z'),
+            },
+            ended_at: {
+              gte: new Date('2026-04-04T09:00:00.000Z'),
+            },
+          },
+          {
+            recording_key: 'rec_20260404T085950Z_camera01',
+          },
+        ],
+      },
+      orderBy: {
+        started_at: 'desc',
+      },
+      select: {
+        id: true,
+        recording_key: true,
+        classroom_id: true,
+        camera_id: true,
+        started_at: true,
+        ended_at: true,
+        file_assets: {
+          select: {
+            id: true,
+            asset_type: true,
+            status: true,
+            content_type: true,
+            storage_provider: true,
+            bucket: true,
+            object_key: true,
+          },
+        },
+      },
+    });
+    expect(teacherAssetAccessService.createAccess).toHaveBeenCalledWith({
+      id: 'asset-1',
+      asset_type: 'RECORDING',
+      status: 'READY',
+      content_type: 'video/mp4',
+      storage_provider: 'LOCAL_DEV',
+      bucket: null,
+      object_key: 'recordings/class-1/video.mp4',
+    });
   });
 
   it('does not expose alerts outside the teacher class scope', async () => {
@@ -173,6 +273,8 @@ describe('TeacherService', () => {
         currentUser,
       ),
     ).resolves.toEqual([]);
+
+    expect(prismaService.video_recordings.findMany).not.toHaveBeenCalled();
 
     expect(prismaService.distance_alerts.findMany).toHaveBeenCalledWith({
       where: {
@@ -189,6 +291,7 @@ describe('TeacherService', () => {
       take: 10,
       select: {
         id: true,
+        candidate_key: true,
         classroom_id: true,
         camera_id: true,
         severity: true,
@@ -467,61 +570,74 @@ describe('TeacherService', () => {
         },
       },
     ]);
+    prismaService.video_recordings.count.mockResolvedValue(1);
     prismaService.snapshot_assets.findMany.mockResolvedValue([]);
 
     await expect(
-      service.getRecordings({ limit: 20 }, currentUser),
-    ).resolves.toEqual([
-      {
-        id: 'recording-1',
-        classroomId: 'class-1',
-        cameraId: 'camera-1',
-        status: 'READY',
-        startedAt,
-        endedAt,
-        durationMs: 10000,
-        createdAt,
-        updatedAt: createdAt,
-        assetStatus: 'READY',
-        asset: {
-          id: 'asset-1',
-          assetType: 'RECORDING',
+      service.getRecordings({ page: 1, limit: 20 }, currentUser),
+    ).resolves.toEqual({
+      items: [
+        {
+          id: 'recording-1',
+          classroomId: 'class-1',
+          cameraId: 'camera-1',
           status: 'READY',
-          contentType: 'video/mp4',
+          startedAt,
+          endedAt,
+          durationMs: 10000,
+          createdAt,
+          updatedAt: createdAt,
+          assetStatus: 'READY',
+          asset: {
+            id: 'asset-1',
+            assetType: 'RECORDING',
+            status: 'READY',
+            contentType: 'video/mp4',
+          },
+          snapshot: null,
+          mlJob: null,
+          access: null,
         },
-        snapshot: null,
-        access: null,
+      ],
+      meta: {
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
       },
-    ]);
+    });
 
-    expect(prismaService.video_recordings.findMany).toHaveBeenCalledWith({
+    expect(prismaService.video_recordings.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          classes: {
+            is: {
+              teacher_id: currentUser.sub,
+            },
+          },
+        },
+        orderBy: [
+          {
+            started_at: 'desc',
+          },
+          {
+            created_at: 'desc',
+          },
+        ],
+        skip: 0,
+        take: 20,
+        select: expect.objectContaining({
+          id: true,
+          classroom_id: true,
+          ml_processing_jobs: expect.any(Object),
+        }),
+      }),
+    );
+    expect(prismaService.video_recordings.count).toHaveBeenCalledWith({
       where: {
         classes: {
           is: {
             teacher_id: currentUser.sub,
-          },
-        },
-      },
-      orderBy: {
-        created_at: 'desc',
-      },
-      take: 20,
-      select: {
-        id: true,
-        classroom_id: true,
-        camera_id: true,
-        status: true,
-        started_at: true,
-        ended_at: true,
-        duration_ms: true,
-        created_at: true,
-        updated_at: true,
-        file_assets: {
-          select: {
-            id: true,
-            asset_type: true,
-            status: true,
-            content_type: true,
           },
         },
       },
@@ -570,40 +686,40 @@ describe('TeacherService', () => {
     prismaService.video_recordings.findMany.mockResolvedValue([]);
 
     await expect(
-      service.getRecordings({ limit: 10 }, currentUser),
-    ).resolves.toEqual([]);
+      service.getRecordings({ page: 1, limit: 10 }, currentUser),
+    ).resolves.toEqual({
+      items: [],
+      meta: {
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 1,
+      },
+    });
 
     expect(prismaService.video_recordings.findMany).toHaveBeenCalledWith({
-      where: {
+      where: expect.objectContaining({
         classes: {
           is: {
             teacher_id: currentUser.sub,
           },
         },
-      },
-      orderBy: {
-        created_at: 'desc',
-      },
+      }),
+      orderBy: [
+        {
+          started_at: 'desc',
+        },
+        {
+          created_at: 'desc',
+        },
+      ],
+      skip: 0,
       take: 10,
-      select: {
+      select: expect.objectContaining({
         id: true,
         classroom_id: true,
-        camera_id: true,
-        status: true,
-        started_at: true,
-        ended_at: true,
-        duration_ms: true,
-        created_at: true,
-        updated_at: true,
-        file_assets: {
-          select: {
-            id: true,
-            asset_type: true,
-            status: true,
-            content_type: true,
-          },
-        },
-      },
+        ml_processing_jobs: expect.any(Object),
+      }),
     });
     expect(prismaService.snapshot_assets.findMany).not.toHaveBeenCalled();
   });
@@ -628,6 +744,7 @@ describe('TeacherService', () => {
         },
       },
     ]);
+    prismaService.video_recordings.count.mockResolvedValue(1);
     prismaService.snapshot_assets.findMany.mockResolvedValue([
       {
         id: 'snapshot-outside-window',
@@ -659,22 +776,24 @@ describe('TeacherService', () => {
 
     await expect(
       service.getRecordings({ limit: 20 }, currentUser),
-    ).resolves.toMatchObject([
-      {
-        id: 'recording-2',
-        snapshot: {
-          id: 'snapshot-1',
-          status: 'READY',
-          asset: {
-            id: 'snapshot-asset-1',
-            assetType: 'SNAPSHOT',
+    ).resolves.toMatchObject({
+      items: [
+        {
+          id: 'recording-2',
+          snapshot: {
+            id: 'snapshot-1',
             status: 'READY',
-            contentType: 'image/jpeg',
+            asset: {
+              id: 'snapshot-asset-1',
+              assetType: 'SNAPSHOT',
+              status: 'READY',
+              contentType: 'image/jpeg',
+            },
+            access: null,
           },
-          access: null,
         },
-      },
-    ]);
+      ],
+    });
   });
 
   it('returns an empty list when no recordings exist', async () => {
@@ -682,7 +801,15 @@ describe('TeacherService', () => {
 
     await expect(
       service.getRecordings({ limit: 20 }, currentUser),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({
+      items: [],
+      meta: {
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 1,
+      },
+    });
 
     expect(prismaService.snapshot_assets.findMany).not.toHaveBeenCalled();
   });
@@ -707,6 +834,7 @@ describe('TeacherService', () => {
         },
       },
     ]);
+    prismaService.video_recordings.count.mockResolvedValue(1);
     prismaService.snapshot_assets.findMany.mockResolvedValue([
       {
         id: 'snapshot-3',
@@ -725,16 +853,24 @@ describe('TeacherService', () => {
 
     await expect(
       service.getRecordings({ limit: 20 }, currentUser),
-    ).resolves.toEqual([
-      expect.objectContaining({
-        id: 'recording-3',
-        access: null,
-        snapshot: expect.objectContaining({
-          id: 'snapshot-3',
+    ).resolves.toEqual({
+      items: [
+        expect.objectContaining({
+          id: 'recording-3',
           access: null,
+          snapshot: expect.objectContaining({
+            id: 'snapshot-3',
+            access: null,
+          }),
         }),
-      }),
-    ]);
+      ],
+      meta: {
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      },
+    });
   });
 
   it('allows a teacher to get recording access for an owned class asset', async () => {
