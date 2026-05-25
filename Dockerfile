@@ -32,6 +32,14 @@ COPY --from=build /app/contracts ./contracts
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/dist ./dist
 
+# Run as non-root user for security
+USER node
+
 EXPOSE 3001
 
-CMD ["sh", "-c", "npx prisma db push --accept-data-loss && npm run seed && node dist/src/main.js"]
+# Seed runs only when SEED_ON_BOOT=true (first-time setup)
+CMD ["sh", "-c", \
+  "npx prisma db push && \
+  if [ \"$SEED_ON_BOOT\" = \"true\" ]; then npm run seed; fi && \
+  node dist/src/main.js"]
+
